@@ -1,0 +1,269 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>TradeCheetah embed — reference client</title>
+<!--
+  A working reference client for embedding TradeCheetah. Open this file in a browser.
+
+  It points at https://app.tradecheetah.com by default; add ?app=<origin> to aim it
+  elsewhere. Your origin must be on TradeCheetah's allowlist or the handshake will
+  not complete and nothing on this page will respond.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    font-family: system-ui, -apple-system, sans-serif;
+    --line: color-mix(in srgb, currentColor 18%, transparent);
+    --muted: color-mix(in srgb, currentColor 62%, transparent);
+    --sunk: color-mix(in srgb, currentColor 5%, transparent);
+  }
+  * { box-sizing: border-box; }
+  /* Reading area takes the screen; the app fills the column beside it edge to edge.
+     Never narrower than a phone, so the embedded UI is always laid out the way a
+     viewer would actually see it. */
+  body { margin: 0; height: 100vh; display: grid;
+         grid-template-columns: 1fr max(30%, 390px); }
+
+  .docs { overflow-y: auto; padding: 1.5rem 1.75rem; }
+  .docs > header { margin-bottom: 1.25rem; max-width: 60rem; }
+  h1 { font-size: 1.15rem; margin: 0 0 .4rem; }
+  .lede { margin: 0; font-size: .85rem; line-height: 1.6; color: var(--muted); }
+
+  /* Two columns of panels once there is room, one when there isn't. */
+  .panels { display: grid; gap: 1rem; align-items: start;
+            grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); }
+  .panels > .full { grid-column: 1 / -1; }
+
+  section { border: 1px solid var(--line); border-radius: .6rem; padding: .85rem; margin-bottom: 1rem; }
+  section > h2 { font-size: .8rem; margin: 0 0 .3rem; }
+  section > p { margin: 0 0 .7rem; font-size: .75rem; line-height: 1.55; color: var(--muted); }
+  section > p:last-of-type { margin-bottom: .7rem; }
+  .primary { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+  .primary > h2::after { content: " — start here"; font-weight: 400; color: var(--muted); }
+
+  .row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  label { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); display: block; margin: .5rem 0 .2rem; }
+  button, input, select { font: inherit; font-size: .8rem; padding: .35rem .6rem; border-radius: .4rem; border: 1px solid var(--line); background: transparent; color: inherit; }
+  button { cursor: pointer; }
+  button:hover { background: var(--sunk); }
+  input, select { width: 100%; }
+  code { font-family: ui-monospace, monospace; font-size: .72rem; background: var(--sunk); padding: .05rem .25rem; border-radius: .25rem; }
+  pre { margin: 0 0 .7rem; padding: .55rem; background: var(--sunk); border-radius: .4rem; font-size: .68rem; line-height: 1.45; overflow-x: auto; }
+
+  .stage { min-width: 0; border-left: 1px solid var(--line); overflow: hidden; }
+  .stage iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+  #log { height: 14rem; overflow-y: auto; font-family: ui-monospace, monospace;
+         font-size: .68rem; line-height: 1.5; white-space: pre-wrap;
+         border: 1px solid var(--line); border-radius: .4rem; padding: .5rem; }
+  .out { color: #1a7f4b; } .in { color: #2563eb; } .err { color: #c2410c; }
+  @media (prefers-color-scheme: dark) {
+    .out { color: #4ade80; } .in { color: #7dd3fc; } .err { color: #fca5a5; }
+  }
+</style>
+
+<main class="docs">
+  <header>
+    <h1>TradeCheetah embed — reference client</h1>
+    <p class="lede">
+      Everything this page does, your page can do. Each section below is one way to
+      talk to the embedded app; the log at the bottom shows every message in both
+      directions — <code>→</code> is what we send, <code>←</code> is what comes back.
+    </p>
+  </header>
+
+  <div class="panels">
+  <section class="primary">
+    <h2>TC Lens channel</h2>
+    <p>
+      The simple route, and the one to build against. No SDK, no setup — just post a
+      message at the iframe. Fire-and-forget: there is nothing to await, so a playing
+      video is never blocked on us.
+    </p>
+    <pre>{
+  type: 'tc-lens-time-update',
+  videoId: '123',
+  message: 'What is a covered call?'
+}</pre>
+    <p>
+      Those three fields are the whole contract. <code>message</code> goes to our AI
+      chatbot and the answer appears in the panel for the viewer to read. We do not
+      track playback time — resolve the timestamp to an event on your side and send
+      us the event.
+    </p>
+
+    <label for="lens-video">videoId — a plain id, letters/digits/_/- only</label>
+    <input id="lens-video" value="123" />
+
+    <label for="lens-chapter">chapter — optional label, echoed back to you</label>
+    <input id="lens-chapter" value="3" />
+
+    <label for="lens-workflow">workflow — optional; omitted means the chatbot</label>
+    <select id="lens-workflow">
+      <option value="">(omit — defaults to ask)</option>
+      <option value="ask">ask — put the text to the chatbot, no approval needed</option>
+      <option value="operate">operate — let the AI drive the app, user must approve</option>
+    </select>
+
+    <label for="lens-message">message — the prompt for the AI</label>
+    <input id="lens-message" value="what is a covered call?" />
+
+    <div class="row" style="margin-top:.6rem">
+      <button id="lens-send">Send message</button>
+    </div>
+    <p style="margin:.7rem 0 0">
+      Clear <code>chapter</code> and <code>workflow</code> to send the plain
+      three-field version. Replies arrive as <code>tc-lens-ack</code> with a state of
+      running, finished, rejected or error.
+    </p>
+  </section>
+
+  <section>
+    <h2>Optional SDK — jump to a screen</h2>
+    <p>
+      A separate, optional route for when you know exactly where you want the viewer.
+      It loads a script from our origin and gives you named destinations — about two
+      seconds and it cannot wander, unlike asking the AI to find its way there.
+      Ignore this section if the channel above is all you need.
+    </p>
+    <div class="row">
+      <button data-go="dashboard">Dashboard</button>
+      <button data-go="find">Find a Trade</button>
+      <button data-go="assistant">Assistant</button>
+      <button data-go="portfolio">Portfolio</button>
+      <button data-go="settings">Settings</button>
+    </div>
+
+    <label for="ticker">These four need a ticker</label>
+    <input id="ticker" value="AAPL" />
+    <div class="row" style="margin-top:.4rem">
+      <button data-go="trade">Trade board</button>
+      <button data-go="trade.research">Research</button>
+      <button data-go="trade.buy">Buy</button>
+      <button data-go="trade.calc">Options calculator</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Failure cases</h2>
+    <p>
+      Deliberately broken calls, so you can see what a rejection looks like before you
+      hit one by accident. Each comes back with a name you can branch on.
+    </p>
+    <div class="row">
+      <button id="ping">Ping — is it alive?</button>
+      <button data-go="nope">Unknown destination</button>
+      <button id="raw-bad">Method that doesn't exist</button>
+      <button id="clear">Clear log</button>
+    </div>
+  </section>
+
+  <section class="full">
+    <h2>Message log</h2>
+    <p>Newest first. <code>→</code> sent by this page, <code>←</code> received from the app.</p>
+    <div id="log"></div>
+  </section>
+  </div>
+</main>
+
+<aside class="stage" id="frame"></aside>
+
+<script>
+  // `?app=` picks between known hosts and nothing else. It is checked against a
+  // fixed list because the value becomes a <script src> below — left open, anyone
+  // who can hand you a link to this page can run their code in it, which matters
+  // the moment this file is served from a real origin rather than opened locally.
+  const KNOWN_ORIGINS = ['https://app.tradecheetah.com', 'http://localhost:4200'];
+  const DEFAULT_ORIGIN = 'https://app.tradecheetah.com';
+
+  const APP_ORIGIN = (() => {
+    const requested = new URLSearchParams(location.search).get('app');
+    if (!requested) return DEFAULT_ORIGIN;
+    try {
+      const origin = new URL(requested).origin;
+      if (KNOWN_ORIGINS.includes(origin)) return origin;
+    } catch {
+      // Not a URL at all; fall through to the default.
+    }
+    console.warn(`[embed-client] ignoring unknown app origin: ${requested}`);
+    return DEFAULT_ORIGIN;
+  })();
+  const logEl = document.getElementById('log');
+  const stage = document.getElementById('frame');
+
+  function log(cls, text) {
+    const line = document.createElement('div');
+    line.className = cls;
+    line.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
+    logEl.prepend(line);
+  }
+
+  const sdk = document.createElement('script');
+  sdk.src = `${APP_ORIGIN}/embed/v1/sdk.js`;
+  sdk.onerror = () => log('err', `Could not load the SDK from ${APP_ORIGIN}. Is the app running?`);
+  sdk.onload = start;
+  document.head.appendChild(sdk);
+
+  async function start() {
+    const tc = TradeCheetahEmbed.mount({
+      appOrigin: APP_ORIGIN,
+      container: stage,
+      onEvent: (type, payload) => log('in', `← ${type} ${JSON.stringify(payload)}`),
+    });
+
+    // Everything the app can do hangs off this proxy. Adding a capability on the
+    // app side needs no change here.
+    const app = await tc.ready;
+    log('in', '← connected');
+
+    const report = (label, promise) => {
+      log('out', `→ ${label}`);
+      promise.then(
+        (r) => log('in', `← ok ${JSON.stringify(r)}`),
+        // Penpal keeps `name` and `message` across the boundary; our error code
+        // travels as the name.
+        (e) => log('err', `← failed [${e.name}] ${e.message}`),
+      );
+    };
+
+    // --- TC Lens channel: raw postMessage, no SDK involved ----------------------
+    window.addEventListener('message', (event) => {
+      if (event.origin !== APP_ORIGIN || event.data?.type !== 'tc-lens-ack') return;
+      const { state, videoId, chapter, summary, reason } = event.data;
+      log(state === 'finished' || state === 'running' ? 'in' : 'err',
+          `← tc-lens-ack [${state}] video ${videoId}${chapter ? ' ch ' + chapter : ''}` +
+          `${summary ? ' — ' + summary.slice(0, 120) : ''}${reason ? ' — ' + reason : ''}`);
+    });
+
+    document.getElementById('lens-send').onclick = () => {
+      // Optional fields are omitted when blank, so clearing them sends the original
+      // three-field contract exactly as published.
+      const chapter = document.getElementById('lens-chapter').value.trim();
+      const workflow = document.getElementById('lens-workflow').value;
+      const payload = {
+        type: 'tc-lens-time-update',
+        videoId: document.getElementById('lens-video').value.trim(),
+        message: document.getElementById('lens-message').value.trim(),
+        ...(chapter ? { chapter } : {}),
+        ...(workflow ? { workflow } : {}),
+      };
+      log('out', `→ postMessage ${JSON.stringify(payload)}`);
+      tc.frame.contentWindow.postMessage(payload, APP_ORIGIN);
+    };
+
+    // --- Optional SDK ------------------------------------------------------------
+    for (const btn of document.querySelectorAll('[data-go]')) {
+      btn.onclick = () => {
+        const target = btn.dataset.go;
+        const ticker = document.getElementById('ticker').value.trim();
+        report(`navigate ${target}`, app.navigate(target, ticker ? { ticker } : {}));
+      };
+    }
+
+    document.getElementById('ping').onclick = () => report('ping', app.ping());
+
+    // The app exposes no such method; Penpal rejects it rather than the call hanging.
+    document.getElementById('raw-bad').onclick = () => report('nonsense()', app.nonsense());
+
+    document.getElementById('clear').onclick = () => (logEl.textContent = '');
+  }
+</script>

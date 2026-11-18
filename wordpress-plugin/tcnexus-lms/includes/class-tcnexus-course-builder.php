@@ -113,6 +113,7 @@ class TCNexus_Course_Builder {
 			'image_mobile_id'      => 0,
 			'landing_background_id' => 0,
 			'title_image_id'      => 0,
+			'title_image_mobile_id' => 0,
 			'thumbnail_desktop_id' => 0,
 			'thumbnail_mobile_id'  => 0,
 			'instructor_id'        => 0,
@@ -138,6 +139,7 @@ class TCNexus_Course_Builder {
 		$level['image_mobile_id']      = (int) get_post_meta( $course_id, '_tcnexus_image_mobile_id', true );
 		$level['landing_background_id'] = (int) get_post_meta( $course_id, '_tcnexus_landing_background_id', true );
 		$level['title_image_id']      = (int) get_post_meta( $course_id, '_tcnexus_title_image_id', true );
+		$level['title_image_mobile_id'] = (int) get_post_meta( $course_id, '_tcnexus_title_image_mobile_id', true );
 		$level['thumbnail_desktop_id'] = (int) get_post_thumbnail_id( $course_id );
 		$level['thumbnail_mobile_id']  = (int) get_post_meta( $course_id, '_tcnexus_thumbnail_mobile_id', true );
 		$level['instructor_id']        = (int) get_post_meta( $course_id, '_tcnexus_instructor_id', true );
@@ -278,7 +280,7 @@ class TCNexus_Course_Builder {
 				return true;
 			}
 		}
-		foreach ( array( 'image_desktop_id', 'image_mobile_id', 'landing_background_id', 'title_image_id', 'thumbnail_desktop_id', 'thumbnail_mobile_id', 'instructor_id', 'guest_id' ) as $key ) {
+		foreach ( array( 'image_desktop_id', 'image_mobile_id', 'landing_background_id', 'title_image_id', 'title_image_mobile_id', 'thumbnail_desktop_id', 'thumbnail_mobile_id', 'instructor_id', 'guest_id' ) as $key ) {
 			if ( ! empty( $level[ $key ] ) ) {
 				return true;
 			}
@@ -301,6 +303,30 @@ class TCNexus_Course_Builder {
 		$language_keys = array_keys( $languages );
 		$primary_language = $language_keys[0] ?? '';
 		return $primary_language && isset( $languages[ $primary_language ]['levels'] ) ? $languages[ $primary_language ]['levels'] : self::get_legacy_course_levels( $course_id );
+	}
+
+	/** Return unique instructor names assigned to any language or level of a course. */
+	private static function get_course_instructor_names( $course_id ) {
+		$instructor_ids = array();
+		foreach ( self::get_course_languages( $course_id ) as $language_data ) {
+			foreach ( (array) ( $language_data['levels'] ?? array() ) as $level ) {
+				$ids = (array) ( $level['instructor_ids'] ?? array() );
+				if ( empty( $ids ) && ! empty( $level['instructor_id'] ) ) {
+					$ids = array( $level['instructor_id'] );
+				}
+				$instructor_ids = array_merge( $instructor_ids, $ids );
+			}
+		}
+
+		$names = array();
+		foreach ( array_unique( array_filter( array_map( 'absint', $instructor_ids ) ) ) as $instructor_id ) {
+			$instructor = get_post( $instructor_id );
+			if ( $instructor && 'tc_instructor' === $instructor->post_type ) {
+				$names[] = $instructor->post_title;
+			}
+		}
+
+		return implode( ', ', array_unique( $names ) );
 	}
 
 	public static function sanitize_course_levels( $raw_levels ) {
@@ -537,7 +563,7 @@ class TCNexus_Course_Builder {
 			'tcnexus-course-builder',
 			TCNEXUS_LMS_URL . 'assets/course-builder.js',
 			array( 'tcnexus-crop-rect', 'tcnexus-navigation-guard' ),
-			TCNEXUS_LMS_VERSION,
+			TCNEXUS_LMS_VERSION . '.' . filemtime( TCNEXUS_LMS_DIR . 'assets/course-builder.js' ),
 			true
 		);
 
@@ -632,15 +658,15 @@ class TCNexus_Course_Builder {
 								if ( ! $card_image_id && ! empty( $primary_levels['beginner']['thumbnail_desktop_id'] ) ) { $card_image_id = absint( $primary_levels['beginner']['thumbnail_desktop_id'] ); }
 								if ( ! $card_image_id && ! empty( $primary_levels['beginner']['image_desktop_id'] ) ) { $card_image_id = absint( $primary_levels['beginner']['image_desktop_id'] ); }
 								$card_image_url = $card_image_id ? wp_get_attachment_image_url( $card_image_id, 'medium' ) : '';
-								$instructor_ids = (array) ( $primary_levels['beginner']['instructor_ids'] ?? array() );
-								if ( empty( $instructor_ids ) && ! empty( $primary_levels['beginner']['instructor_id'] ) ) { $instructor_ids = array( $primary_levels['beginner']['instructor_id'] ); }
-								$instructors = array_values( array_filter( array_map( 'get_post', array_map( 'absint', $instructor_ids ) ) ) );
+								$instructor_names = self::get_course_instructor_names( $course->ID );
+								$guest_id = absint( $primary_levels['beginner']['guest_id'] ?? 0 );
+								$guest = $guest_id ? get_post( $guest_id ) : null;
 								$characters = self::is_show_mode() ? array_values( array_filter( array_map( 'get_post', array_map( 'absint', (array) get_post_meta( $course->ID, self::SHOW_CHARACTERS_META_KEY, true ) ) ) ) ) : array();
 								$edit_url = admin_url( 'admin.php?page=' . self::builder_page() . '&course_id=' . $course->ID );
 								$delete_url = wp_nonce_url( admin_url( 'admin-post.php?action=' . ( self::is_show_mode() ? 'tcnexus_delete_show' : 'tcnexus_delete_course' ) . '&course_id=' . $course->ID . '&builder_mode=' . ( self::is_show_mode() ? 'show' : 'course' ) ), 'tcnexus_delete_course_' . $course->ID );
 							?>
 							<tr>
-								<td><div class="tcn-course-table__course"><span class="tcn-course-table__image"><?php if ( $card_image_url ) : ?><img src="<?php echo esc_url( $card_image_url ); ?>" alt="" loading="lazy" /><?php else : ?><span><?php echo esc_html( self::content_label() ); ?> image</span><?php endif; ?></span><div><strong><?php echo esc_html( $course->post_title ?: 'Untitled ' . self::content_label() ); ?></strong><div class="tcn-course-table__people"><?php if ( self::is_show_mode() ) : ?><span><b>Characters:</b> <?php echo esc_html( $characters ? implode( ', ', wp_list_pluck( $characters, 'post_title' ) ) : '—' ); ?></span><?php else : ?><span><b>Instructor:</b> <?php echo esc_html( $instructor ? $instructor->post_title : '—' ); ?></span><span><b>Guest:</b> <?php echo esc_html( $guest ? $guest->post_title : '—' ); ?></span><?php endif; ?></div></div></div></td>
+								<td><div class="tcn-course-table__course"><span class="tcn-course-table__image"><?php if ( $card_image_url ) : ?><img src="<?php echo esc_url( $card_image_url ); ?>" alt="" loading="lazy" /><?php else : ?><span><?php echo esc_html( self::content_label() ); ?> image</span><?php endif; ?></span><div><strong><?php echo esc_html( $course->post_title ?: 'Untitled ' . self::content_label() ); ?></strong><div class="tcn-course-table__people"><?php if ( self::is_show_mode() ) : ?><span><b>Characters:</b> <?php echo esc_html( $characters ? implode( ', ', wp_list_pluck( $characters, 'post_title' ) ) : '—' ); ?></span><?php else : ?><span><b>Instructor:</b> <?php echo esc_html( $instructor_names ?: '—' ); ?></span><span><b>Guest:</b> <?php echo esc_html( $guest ? $guest->post_title : '—' ); ?></span><?php endif; ?></div></div></div></td>
 								<td><?php foreach ( is_wp_error( $types ) ? array() : $types as $type ) : ?><span class="tcn-course-table__badge"><?php echo esc_html( $type ); ?></span><?php endforeach; ?></td>
 								<td><div class="tcn-course-table__breakdown"><?php foreach ( $languages as $language_slug => $language_data ) : ?><div class="tcn-course-table__language"><strong><?php echo esc_html( $language_data['label'] ); ?></strong><div><?php foreach ( (array) $language_data['levels'] as $level_slug => $level ) : ?><?php if ( empty( $level['enabled'] ) ) { continue; } ?><span class="tcn-course-table__level"><span><?php echo esc_html( $level['label'] ); ?></span><em><?php echo (int) self::count_language_level_lessons( $course->ID, $language_slug, $level_slug ); ?> <?php echo esc_html( self::is_show_mode() ? 'episodes' : 'lessons' ); ?></em></span><?php endforeach; ?></div></div><?php endforeach; ?></div></td>
 								<td><span class="tcn-course-table__status tcn-course-table__status--<?php echo esc_attr( $course->post_status ); ?>"><span aria-hidden="true">●</span> <?php echo esc_html( ucfirst( $course->post_status ) ); ?></span></td>
@@ -658,6 +684,7 @@ class TCNexus_Course_Builder {
 						$types        = wp_get_post_terms( $course->ID, 'course_type', array( 'fields' => 'names' ) );
 						$lesson_count = self::count_lessons( $course->ID );
 						$languages    = self::get_course_languages( $course->ID );
+						$instructor_names = self::get_course_instructor_names( $course->ID );
 						$primary_language = reset( $languages );
 						$primary_levels = is_array( $primary_language ) && isset( $primary_language['levels'] ) ? $primary_language['levels'] : array();
 						$card_image_id = (int) get_post_thumbnail_id( $course->ID );
@@ -712,6 +739,9 @@ class TCNexus_Course_Builder {
 									<?php endforeach; ?>
 									</div>
 								</div>
+								<?php if ( ! self::is_show_mode() ) : ?>
+									<div class="tcn-course-card__people"><b>Instructor:</b> <?php echo esc_html( $instructor_names ?: '—' ); ?></div>
+								<?php endif; ?>
 								<button type="button" class="tcn-course-card__toggle" aria-expanded="false" aria-controls="<?php echo esc_attr( $details_id ); ?>" aria-label="Show language details" title="Show language details">
 									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 								</button>
@@ -957,6 +987,7 @@ class TCNexus_Course_Builder {
 						$thumbnail_mobile_id  = (int) $level_data['thumbnail_mobile_id'];
 						$landing_background_id = (int) ( $level_data['landing_background_id'] ?? 0 );
 						$title_image_id      = (int) ( $level_data['title_image_id'] ?? 0 );
+			$title_image_mobile_id = (int) ( $level_data['title_image_mobile_id'] ?? 0 );
 						$instructor_ids       = array_values( array_filter( array_map( 'absint', (array) ( $level_data['instructor_ids'] ?? array( $level_data['instructor_id'] ?? 0 ) ) ) ) );
 						$character_ids        = array_values( array_filter( array_map( 'absint', (array) ( $level_data['character_ids'] ?? array() ) ) ) );
 						$overview_link        = $level_data['overview_link'];
@@ -1016,13 +1047,13 @@ class TCNexus_Course_Builder {
 						<div class="tcn-field">
 							<label class="tcn-field__label">Landing Page Background Image — 8:3</label>
 							<div class="tcn-media-grid tcn-course-media-grid" style="grid-template-columns:minmax(220px,320px);">
-								<?php self::render_media_picker( 'Desktop', 'levels[' . $level_slug . '][landing_background_id]', $landing_background_id, 'Select landing page background image', 1920, 720 ); ?>
+								<?php self::render_media_picker( 'Desktop', 'levels[' . $level_slug . '][landing_background_id]', $landing_background_id, 'Select landing page background image', 1920, 720 ); ?><p class="tcn-field__hint">Main desktop landing-page image behind the featured content.</p>
 							</div>
 						</div>
 						<div class="tcn-field">
 							<label class="tcn-field__label">Title Image — 600 × 160px</label>
 							<div class="tcn-media-grid tcn-course-media-grid" style="grid-template-columns:minmax(220px,320px);">
-								<?php self::render_media_picker( 'Desktop', 'levels[' . $level_slug . '][title_image_id]', $title_image_id, 'Select title image', 600, 160 ); ?>
+								<?php self::render_media_picker( 'Desktop', 'levels[' . $level_slug . '][title_image_id]', $title_image_id, 'Select title image', 600, 160 ); ?><p class="tcn-field__hint">Transparent course title artwork shown over the desktop hero.</p>
 							</div>
 							<p class="tcn-field__hint">Displayed on the main featured slider and the single course/show page. Text title is used when no image is selected.</p>
 						</div>
@@ -1229,7 +1260,7 @@ class TCNexus_Course_Builder {
 															</div>
 															</div>
 										<?php self::render_lesson_guest_field( self::is_show_mode() ? $existing_name . '[character_ids][]' : $existing_name . '[guest_ids][]', $lesson_person_ids, self::is_show_mode() ? $characters : $guests, $lesson_label, self::is_show_mode() ? 'character' : 'guest' ); ?>
-										<?php self::render_tc_lens_timeline_field( $existing_name, $tc_lens_timeline, true ); ?>
+										<?php self::render_tc_lens_timeline_field( $existing_name, $tc_lens_timeline, true, $lesson->ID ); ?>
 											<div class="tcn-lesson-card__footer">
 																		<input type="checkbox" class="tcn-lesson-delete-flag" name="<?php echo esc_attr( $existing_name . '[delete]' ); ?>" value="1" style="display:none;" />
 																															<button type="submit" name="lesson_action" value="save" class="tcn-btn-ghost">Save <?php echo esc_html( $lesson_label ); ?></button>
@@ -1419,10 +1450,10 @@ class TCNexus_Course_Builder {
 		return sprintf( '%02d:%02d', floor( $seconds / 60 ), $seconds % 60 );
 	}
 
-	private static function render_tc_lens_timeline_field( $field_prefix, $timeline, $template = false ) {
+	private static function render_tc_lens_timeline_field( $field_prefix, $timeline, $template = false, $lesson_id = 0 ) {
 		$timeline = self::sanitize_tc_lens_timeline( $timeline );
 		?>
-		<section class="tcn-tc-lens-timeline" data-tc-lens-timeline>
+		<section class="tcn-tc-lens-timeline" data-tc-lens-timeline data-lesson-id="<?php echo esc_attr( absint( $lesson_id ) ); ?>">
 			<div class="tcn-tc-lens-timeline__header">
 				<div>
 					<label class="tcn-field__label">TC Lens timeline</label>
@@ -1440,7 +1471,7 @@ class TCNexus_Course_Builder {
 						<div class="tcn-tc-lens-event__type">
 							<label class="tcn-field__label">Type</label>
 							<small class="tcn-tc-lens-field__help">Choose what TC Lens should receive.</small>
-							<select name="<?php echo esc_attr( $event_prefix . '[messageType]' ); ?>" class="tcn-select">
+							<select name="<?php echo esc_attr( $event_prefix . '[messageType]' ); ?>" class="tcn-input">
 								<option value="llm" <?php selected( $event['messageType'], 'llm' ); ?>>LLM</option>
 								<option value="trade" <?php selected( $event['messageType'], 'trade' ); ?>>Trade data</option>
 							</select>
@@ -1465,7 +1496,7 @@ class TCNexus_Course_Builder {
 						<div class="tcn-tc-lens-event__type">
 							<label class="tcn-field__label">Type</label>
 							<small class="tcn-tc-lens-field__help">Choose what TC Lens should receive.</small>
-							<select disabled name="<?php echo esc_attr( $field_prefix . '[tc_lens_timeline][__TIMELINE_INDEX__][messageType]' ); ?>" class="tcn-select">
+							<select disabled name="<?php echo esc_attr( $field_prefix . '[tc_lens_timeline][__TIMELINE_INDEX__][messageType]' ); ?>" class="tcn-input">
 								<option value="llm">LLM</option><option value="trade">Trade data</option>
 							</select>
 						</div>
@@ -1496,14 +1527,20 @@ class TCNexus_Course_Builder {
 			<div class="tcn-tc-lens-payload__trade" data-tc-lens-payload-panel="trade">
 				<div class="tcn-trade-editor" data-tc-lens-trade-editor>
 					<h4 class="tcn-trade-editor__heading">Underlying</h4>
-					<label class="tcn-trade-editor__ticker">Ticker<small>Enter manually. All positions below use this ticker.</small><input<?php echo $attr; ?> data-trade-ticker type="text" name="<?php echo esc_attr( $event_prefix . '[trade][underlying]' ); ?>" value="<?php echo esc_attr( $trade['underlying'] ?? '' ); ?>" placeholder="SPY" autocomplete="off" spellcheck="false" /></label>
-					<div class="tcn-trade-editor__underlying">
-						<label>Shares<input<?php echo $attr; ?> type="number" min="0" step="any" name="<?php echo esc_attr( $event_prefix . '[trade][quantity]' ); ?>" value="<?php echo esc_attr( $trade['quantity'] ?? '' ); ?>" /></label>
-						<label>Type<select<?php echo $attr; ?> name="<?php echo esc_attr( $event_prefix . '[trade][assetType]' ); ?>"><option value="stock" <?php selected( $trade['assetType'] ?? 'stock', 'stock' ); ?>>Stock</option><option value="crypto" <?php selected( $trade['assetType'] ?? 'stock', 'crypto' ); ?>>Crypto</option></select></label>
-						<label>Price ($)<input<?php echo $attr; ?> type="number" min="0" step="any" name="<?php echo esc_attr( $event_prefix . '[trade][entryPrice]' ); ?>" value="<?php echo esc_attr( $trade['entryPrice'] ?? '' ); ?>" /></label>
-						<button type="button" class="tcn-trade-editor__add" data-trade-add aria-label="Add option leg" title="Add Call or Put"><span aria-hidden="true">+</span></button>
+					<div class="tcn-trade-asset" role="radiogroup" aria-label="Asset type" data-asset="<?php echo esc_attr( $trade['assetType'] ?? 'stock' ); ?>">
+						<?php foreach ( array( 'stock' => 'Stock', 'crypto' => 'Crypto' ) as $asset => $label ) : ?><label><input<?php echo $attr; ?> type="radio" data-trade-asset name="<?php echo esc_attr( $event_prefix . '[trade][assetType]' ); ?>" value="<?php echo esc_attr( $asset ); ?>" <?php checked( $trade['assetType'] ?? 'stock', $asset ); ?> /><span><?php echo esc_html( $label ); ?></span></label><?php endforeach; ?>
 					</div>
-					<div class="tcn-trade-editor__options-heading"><span>Options <span class="tcn-trade-editor__symbol" data-trade-symbol><?php echo esc_html( strtoupper( $trade['underlying'] ?? '' ) ?: 'No ticker' ); ?></span></span><small>Use + to add a Call or Put</small></div>
+					<div class="tcn-trade-ticker-actions">
+						<label class="tcn-trade-editor__ticker">Ticker<small>Enter manually. All positions below use this ticker.</small><input<?php echo $attr; ?> data-trade-ticker type="text" name="<?php echo esc_attr( $event_prefix . '[trade][underlying]' ); ?>" value="<?php echo esc_attr( $trade['underlying'] ?? '' ); ?>" autocomplete="off" spellcheck="false" /></label>
+						<button type="button" class="tcn-trade-leg-add" data-stock-add disabled><span aria-hidden="true">+</span> Stock leg</button>
+						<button type="button" class="tcn-trade-leg-add" data-trade-add disabled><span aria-hidden="true">+</span> Options leg</button>
+					</div>
+					<div class="tcn-trade-editor__options-heading" data-stock-heading hidden><span>Stock</span></div>
+					<input<?php echo $attr; ?> type="hidden" name="<?php echo esc_attr( $event_prefix . '[trade][stockLegs]' ); ?>" value="" />
+					<div data-stock-legs><?php foreach ( (array) ( $trade['stockLegs'] ?? array() ) as $stock_index => $stock_leg ) self::render_tc_lens_stock_leg( $event_prefix . '[trade][stockLegs][' . $stock_index . ']', $stock_leg, $disabled ); ?></div>
+					<template data-stock-leg-template><?php self::render_tc_lens_stock_leg( '', array(), true ); ?></template>
+					<button type="button" class="tcn-trade-editor__add tcn-trade-row-add" data-stock-more hidden disabled aria-label="Add another stock leg"><span aria-hidden="true">+</span></button>
+					<div class="tcn-trade-editor__options-heading" data-options-heading hidden><span>Options <span class="tcn-trade-editor__symbol" data-trade-symbol><?php echo esc_html( strtoupper( $trade['underlying'] ?? '' ) ); ?></span></span><small>Use + Options leg to add a Call or Put</small></div>
 					<input<?php echo $attr; ?> type="hidden" name="<?php echo esc_attr( $event_prefix . '[trade][legs]' ); ?>" value="" />
 					<div data-trade-legs>
 						<?php foreach ( (array) ( $trade['legs'] ?? array() ) as $leg_index => $leg ) : ?>
@@ -1511,6 +1548,7 @@ class TCNexus_Course_Builder {
 						<?php endforeach; ?>
 					</div>
 					<template data-trade-leg-template><?php self::render_tc_lens_trade_leg( '', array(), true ); ?></template>
+					<button type="button" class="tcn-trade-editor__add tcn-trade-row-add" data-trade-more hidden disabled aria-label="Add another options leg"><span aria-hidden="true">+</span></button>
 					<p class="tcn-trade-editor__hint">Changing the ticker applies to the underlying and every option row.</p>
 					<?php // Retain earlier authored context without exposing the superseded fields. ?>
 					<input<?php echo $attr; ?> type="hidden" name="<?php echo esc_attr( $event_prefix . '[trade][strategy]' ); ?>" value="<?php echo esc_attr( $trade['strategy'] ?? '' ); ?>" />
@@ -1524,6 +1562,18 @@ class TCNexus_Course_Builder {
 				<div class="tcn-tc-lens-event__field tcn-tc-lens-event__field--wide"><label class="tcn-field__label">Scene context</label><small class="tcn-tc-lens-field__help">What is happening in the video here.</small><textarea<?php echo $attr; ?> name="<?php echo esc_attr( $event_prefix . '[llm][sceneContext]' ); ?>" rows="2" placeholder="What is happening in the video at this moment?"><?php echo esc_textarea( $llm['sceneContext'] ?? '' ); ?></textarea></div>
 				<div class="tcn-tc-lens-event__field"><label class="tcn-field__label">Learning level</label><small class="tcn-tc-lens-field__help">Sets the depth of the LLM explanation.</small><select<?php echo $attr; ?> name="<?php echo esc_attr( $event_prefix . '[llm][learningLevel]' ); ?>" class="tcn-select"><option value="beginner" <?php selected( $llm['learningLevel'] ?? 'beginner', 'beginner' ); ?>>Beginner</option><option value="intermediate" <?php selected( $llm['learningLevel'] ?? '', 'intermediate' ); ?>>Intermediate</option><option value="advanced" <?php selected( $llm['learningLevel'] ?? '', 'advanced' ); ?>>Advanced</option><option value="expert" <?php selected( $llm['learningLevel'] ?? '', 'expert' ); ?>>Expert</option></select></div>
 			</div>
+		</div>
+		<?php
+	}
+
+	private static function render_tc_lens_stock_leg( $prefix, $leg = array(), $disabled = false ) {
+		$attr = $disabled ? ' disabled' : '';
+		?>
+		<div class="tcn-stock-leg" role="group" aria-label="Stock leg"><span class="tcn-stock-leg__label">Stock</span>
+			<?php foreach ( array( 'quantity' => 'Shares', 'entryPrice' => 'Price ($)' ) as $key => $label ) : ?>
+				<label><?php echo esc_html( $label ); ?><input<?php echo $attr; ?> data-stock-field="<?php echo esc_attr( $key ); ?>" <?php if ( $prefix ) : ?>name="<?php echo esc_attr( $prefix . '[' . $key . ']' ); ?>"<?php endif; ?> type="number" min="0" step="any" value="<?php echo esc_attr( $leg[ $key ] ?? '' ); ?>" /></label>
+			<?php endforeach; ?>
+			<button type="button" class="tcn-trade-leg__remove" data-stock-remove aria-label="Remove stock leg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" /></svg></button>
 		</div>
 		<?php
 	}
@@ -1653,6 +1703,16 @@ class TCNexus_Course_Builder {
 		if ( ! $course_id || ! current_user_can( 'edit_post', $course_id ) || self::content_type() !== get_post_type( $course_id ) ) {
 			wp_die( 'Invalid ' . strtolower( self::content_label() ) . '.' );
 		}
+		// Validate before changing any course or lesson: never silently discard a submitted message.
+		foreach ( (array) ( $_POST['levels'] ?? array() ) as $posted_level ) {
+			foreach ( array( 'existing', 'new' ) as $group ) {
+				foreach ( (array) ( $posted_level['lessons'][ $group ] ?? array() ) as $posted_lesson ) {
+					if ( ! empty( $posted_lesson['delete'] ) ) continue;
+					$error = self::validate_tc_lens_submission( $posted_lesson['tc_lens_timeline'] ?? array() );
+					if ( is_wp_error( $error ) ) wp_die( esc_html( $error->get_error_message() ), 'TC Lens message not saved', array( 'response' => 400, 'back_link' => true ) );
+				}
+			}
+		}
 
 		$status = isset( $_POST['course_status'] ) && 'publish' === $_POST['course_status'] ? 'publish' : 'draft';
 		$slug   = isset( $_POST['course_slug'] ) ? sanitize_title( wp_unslash( $_POST['course_slug'] ) ) : '';
@@ -1722,7 +1782,10 @@ class TCNexus_Course_Builder {
 		if ( ! isset( $levels[ $primary_level_slug ] ) ) {
 			$levels[ $primary_level_slug ] = self::empty_level( $primary_level_slug );
 		}
-		$base_title = $levels[ $primary_level_slug ]['title'] ?: sanitize_text_field( wp_unslash( $_POST['course_title'] ?? '' ) );
+		$submitted_title = sanitize_text_field( wp_unslash( $_POST['course_title'] ?? '' ) );
+		$base_title = $is_show && '' !== $submitted_title
+			? $submitted_title
+			: ( $levels[ $primary_level_slug ]['title'] ?: $submitted_title );
 		$base_slug  = $levels[ $primary_level_slug ]['course_slug'] ?: $slug;
 		$levels[ $primary_level_slug ]['title'] = $base_title;
 		if ( $is_show ) {
@@ -1750,7 +1813,9 @@ class TCNexus_Course_Builder {
 
 		$update = array(
 			'ID'           => $course_id,
-			'post_title'   => $beginner_level['title'] ?: get_the_title( $course_id ),
+			// A Show has a single visible title.  Do not allow its hidden
+			// season field to overwrite it during a save.
+			'post_title'   => $is_show ? ( $base_title ?: get_the_title( $course_id ) ) : ( $beginner_level['title'] ?: get_the_title( $course_id ) ),
 			'post_content' => $beginner_level['content'] ?: wp_kses_post( wp_unslash( $_POST['course_content'] ?? '' ) ),
 			'post_status'  => $status,
 		);
@@ -1934,6 +1999,17 @@ class TCNexus_Course_Builder {
 	/**
 	 * Sanitize and normalize the repeatable TC Lens timeline rows.
 	 */
+	public static function validate_tc_lens_submission( $timeline ) {
+		if ( is_string( $timeline ) ) $timeline = json_decode( $timeline, true );
+		if ( ! is_array( $timeline ) ) return new WP_Error( 'invalid_tc_lens_message', 'TC Lens message data is invalid. The course has not been changed.' );
+		foreach ( (array) $timeline as $index => $row ) {
+			if ( ! is_array( $row ) || 1 !== count( self::sanitize_tc_lens_timeline( array( $row ) ) ) ) {
+				return new WP_Error( 'invalid_tc_lens_message', sprintf( 'TC Lens message %d could not be saved. Enter a valid start time, an end time after it (or leave it empty), and message content. Go back to correct the message; the course has not been changed.', (int) $index + 1 ) );
+			}
+		}
+		return true;
+	}
+
 	public static function sanitize_tc_lens_timeline( $timeline ) {
 		if ( is_string( $timeline ) ) {
 			$decoded = json_decode( $timeline, true );
@@ -1989,6 +2065,21 @@ class TCNexus_Course_Builder {
 	}
 
 	private static function sanitize_tc_lens_trade_data( $trade, $legacy_message = '' ) {
+		$stock_legs = array();
+		if ( array_key_exists( 'stockLegs', $trade ) ) {
+			foreach ( (array) $trade['stockLegs'] as $stock_leg ) {
+				if ( ! is_array( $stock_leg ) ) continue;
+				$stock_legs[] = array(
+					'quantity' => '' === (string) ( $stock_leg['quantity'] ?? '' ) ? null : max( 0, (float) $stock_leg['quantity'] ),
+					'entryPrice' => '' === (string) ( $stock_leg['entryPrice'] ?? '' ) ? null : max( 0, (float) $stock_leg['entryPrice'] ),
+				);
+			}
+		} elseif ( '' !== (string) ( $trade['quantity'] ?? '' ) || '' !== (string) ( $trade['entryPrice'] ?? '' ) ) {
+			$stock_legs[] = array( 'quantity' => isset( $trade['quantity'] ) ? (float) $trade['quantity'] : null, 'entryPrice' => isset( $trade['entryPrice'] ) ? (float) $trade['entryPrice'] : null );
+		}
+		// Top-level values mirror the first stock leg for older consumers.
+		$trade['quantity'] = $stock_legs[0]['quantity'] ?? '';
+		$trade['entryPrice'] = $stock_legs[0]['entryPrice'] ?? '';
 		$legs = array();
 		$raw_legs = $trade['legs'] ?? array();
 		if ( is_string( $raw_legs ) ) {
@@ -2027,6 +2118,7 @@ class TCNexus_Course_Builder {
 		return array(
 			'underlying' => sanitize_text_field( wp_unslash( (string) ( $trade['underlying'] ?? '' ) ) ),
 			'assetType'  => 'crypto' === ( $trade['assetType'] ?? 'stock' ) ? 'crypto' : 'stock',
+			'stockLegs'  => $stock_legs,
 			'strategy'   => sanitize_text_field( wp_unslash( (string) ( $trade['strategy'] ?? '' ) ) ),
 			'legs'       => $legs,
 			'strikes'    => array_values( array_filter( array_map( function ( $strike ) { return sanitize_text_field( wp_unslash( (string) $strike ) ); }, (array) $raw_strikes ) ) ),
@@ -2063,6 +2155,28 @@ class TCNexus_Course_Builder {
 		$normalized = self::sanitize_tc_lens_timeline( $timeline );
 		update_post_meta( $lesson_id, self::LESSON_TC_LENS_TIMELINE_META_KEY, wp_json_encode( $normalized ) );
 		return $normalized;
+	}
+
+	/** Delete one saved TC Lens timeline event without saving the whole course. */
+	public static function ajax_delete_tc_lens_event() {
+		check_ajax_referer( 'tcnexus_course_builder', 'nonce' );
+
+		$lesson_id = isset( $_POST['lesson_id'] ) ? absint( $_POST['lesson_id'] ) : 0;
+		$event_id  = isset( $_POST['event_id'] ) ? sanitize_key( wp_unslash( $_POST['event_id'] ) ) : '';
+		if ( ! $lesson_id || 'tc_lesson' !== get_post_type( $lesson_id ) || ! current_user_can( 'edit_post', $lesson_id ) || '' === $event_id ) {
+			wp_send_json_error( array( 'message' => 'Invalid timeline event.' ), 403 );
+		}
+
+		$timeline = self::get_lesson_tc_lens_timeline( $lesson_id );
+		$remaining = array_values( array_filter( $timeline, function ( $event ) use ( $event_id ) {
+			return $event['id'] !== $event_id;
+		} ) );
+		if ( count( $remaining ) === count( $timeline ) ) {
+			wp_send_json_error( array( 'message' => 'Timeline event was not found.' ), 404 );
+		}
+
+		self::update_lesson_tc_lens_timeline( $lesson_id, $remaining );
+		wp_send_json_success( array( 'event_id' => $event_id ) );
 	}
 
 	/**

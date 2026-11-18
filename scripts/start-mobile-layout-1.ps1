@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 
 $projectDirectory = Join-Path $PSScriptRoot 'frontend'
-$mobileUrl = 'http://127.0.0.1:4200/mobile-layout-1'
+$mobileUrl = 'http://127.0.0.1:4201/mobile-layout-1'
+$frontendLauncher = Join-Path $PSScriptRoot 'start-local-frontend.ps1'
 
 function Test-MobileSite {
   try {
@@ -14,7 +15,7 @@ function Test-MobileSite {
 }
 
 if (-not (Test-MobileSite)) {
-  Start-Process -FilePath 'npm.cmd' -ArgumentList 'start' -WorkingDirectory $projectDirectory -WindowStyle Hidden
+  Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-File', $frontendLauncher) -WorkingDirectory $projectDirectory -WindowStyle Hidden
 
   $ready = $false
   for ($attempt = 0; $attempt -lt 60; $attempt++) {

@@ -1,0 +1,38 @@
+{
+  "underlying": "AAPL",
+  "assetType": "stock",
+  "stockLegs": [
+    {
+      "quantity": 100,
+      "entryPrice": 258.11
+    },
+    {
+      "quantity": 50,
+      "entryPrice": 260.5
+    }
+  ],
+  "strategy": "",
+  "legs": [
+    {
+      "action": "sell_to_open",
+      "side": "call",
+      "quantity": 1,
+      "strike": 275,
+      "expiration": "2026-11-20",
+      "entryPrice": 12.05
+    },
+    {
+      "action": "buy_to_open",
+      "side": "put",
+      "quantity": 1,
+      "strike": 250,
+      "expiration": "2026-11-20",
+      "entryPrice": 4.2
+    }
+  ],
+  "strikes": [],
+  "expiration": null,
+  "quantity": 100,
+  "entryPrice": 258.11,
+  "assumptions": "Explain this position and its risks."
+}

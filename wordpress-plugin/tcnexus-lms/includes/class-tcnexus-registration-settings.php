@@ -4,6 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/class-tcnexus-popup-editor.php';
+require_once __DIR__ . '/class-tcnexus-pricing-editor.php';
 
 class TCNexus_Registration_Settings {
 	const OPTION_NAME = 'tcnexus_registration_settings';
@@ -44,13 +45,16 @@ class TCNexus_Registration_Settings {
 		return array(
 			'heading'      => 'Unlock the full library',
 			'message'      => 'Choose the access level that fits the way you trade.',
+			'footer_text'  => 'Stay curious. Keep going. Cancel anytime · Secure checkout · No hidden fees',
 			'save_percent' => 20,
+			'show_monthly_year_total' => true,
+			'show_annual_year_total'  => true,
 			'currency'     => '$',
 			'close_label'  => '×',
 			'tiers'        => array(
-				array( 'visible' => true, 'name' => 'Starter', 'description' => 'A focused path into the core library.', 'monthly_price' => 15, 'button_label' => 'Choose Starter', 'bullets' => array( 'Core free library', 'Weekly market notes', 'Member profile' ) ),
-				array( 'visible' => true, 'name' => 'Trader', 'description' => 'The complete learning path for serious traders.', 'monthly_price' => 29, 'button_label' => 'Choose Trader', 'bullets' => array( 'Everything in Starter', 'All registered lessons', 'Live market sessions' ) ),
-				array( 'visible' => true, 'name' => 'Pro Desk', 'description' => 'Premium access for advanced market work.', 'monthly_price' => 79, 'button_label' => 'Choose Pro Desk', 'bullets' => array( 'Everything in Trader', 'Paid video library', 'Priority member support' ) ),
+				array( 'visible' => true, 'featured' => false, 'name' => 'Starter', 'description' => 'A focused path into the core library.', 'monthly_price' => 15, 'button_label' => 'Choose Starter', 'bullets' => array( 'Core free library', 'Weekly market notes', 'Member profile' ) ),
+				array( 'visible' => true, 'featured' => true, 'name' => 'Trader', 'description' => 'The complete learning path for serious traders.', 'monthly_price' => 29, 'button_label' => 'Choose Trader', 'bullets' => array( 'Everything in Starter', 'All registered lessons', 'Live market sessions' ) ),
+				array( 'visible' => true, 'featured' => false, 'name' => 'Pro Desk', 'description' => 'Premium access for advanced market work.', 'monthly_price' => 79, 'button_label' => 'Choose Pro Desk', 'bullets' => array( 'Everything in Trader', 'Paid video library', 'Priority member support' ) ),
 			),
 		);
 	}
@@ -60,20 +64,30 @@ class TCNexus_Registration_Settings {
 		return self::normalize_paid_membership( is_array( $saved ) ? $saved : array() );
 	}
 
-	private static function normalize_paid_membership( $input ) {
+	public static function normalize_paid_membership( $input ) {
 		$defaults = self::get_paid_membership_defaults();
 		$settings = $defaults;
 		$settings['heading'] = isset( $input['heading'] ) && '' !== trim( (string) $input['heading'] ) ? sanitize_text_field( $input['heading'] ) : $defaults['heading'];
 		$settings['message'] = isset( $input['message'] ) && '' !== trim( (string) $input['message'] ) ? sanitize_textarea_field( $input['message'] ) : $defaults['message'];
+		$settings['footer_text'] = isset( $input['footer_text'] ) ? sanitize_text_field( $input['footer_text'] ) : $defaults['footer_text'];
 		$settings['save_percent'] = isset( $input['save_percent'] ) ? min( 100, max( 0, absint( $input['save_percent'] ) ) ) : $defaults['save_percent'];
+		$legacy_total = ! isset( $input['show_annual_total'] ) || ! in_array( $input['show_annual_total'], array( false, 0, '0', 'false' ), true );
+		$settings['show_monthly_year_total'] = isset( $input['show_monthly_year_total'] ) ? ! in_array( $input['show_monthly_year_total'], array( false, 0, '0', 'false' ), true ) : $legacy_total;
+		$settings['show_annual_year_total'] = isset( $input['show_annual_year_total'] ) ? ! in_array( $input['show_annual_year_total'], array( false, 0, '0', 'false' ), true ) : $legacy_total;
 		$settings['currency'] = isset( $input['currency'] ) && '' !== trim( (string) $input['currency'] ) ? sanitize_text_field( $input['currency'] ) : $defaults['currency'];
 		$settings['close_label'] = isset( $input['close_label'] ) ? sanitize_text_field( $input['close_label'] ) : $defaults['close_label'];
-		$tiers = isset( $input['tiers'] ) && is_array( $input['tiers'] ) ? $input['tiers'] : array();
-		foreach ( $defaults['tiers'] as $index => $fallback ) {
-			$tier = isset( $tiers[ $index ] ) && is_array( $tiers[ $index ] ) ? $tiers[ $index ] : array();
+		$tiers = isset( $input['tiers'] ) && is_array( $input['tiers'] ) ? array_values( $input['tiers'] ) : array();
+		// Keep the original defaults for a fresh install, while allowing the pricing
+		// editor to add or remove plans. Six keeps the popup legible on desktop.
+		if ( empty( $tiers ) ) { $tiers = $defaults['tiers']; }
+		$settings['tiers'] = array();
+		foreach ( array_slice( $tiers, 0, 6 ) as $index => $tier ) {
+			$fallback = isset( $defaults['tiers'][ $index ] ) ? $defaults['tiers'][ $index ] : array( 'visible' => true, 'featured' => false, 'name' => 'New plan', 'description' => 'Describe this membership plan.', 'monthly_price' => 0, 'button_label' => 'Choose plan', 'bullets' => array( 'First benefit' ) );
+			$tier = is_array( $tier ) ? $tier : array();
 			$bullets = isset( $tier['bullets'] ) && is_array( $tier['bullets'] ) ? array_values( array_filter( array_map( 'sanitize_text_field', $tier['bullets'] ), function ( $bullet ) { return '' !== trim( $bullet ); } ) ) : array();
-			$settings['tiers'][ $index ] = array(
+			$settings['tiers'][] = array(
 				'visible'       => ! isset( $tier['visible'] ) || '0' !== (string) $tier['visible'],
+				'featured'      => isset( $tier['featured'] ) ? ! in_array( $tier['featured'], array( false, 0, '0', 'false' ), true ) : ! empty( $fallback['featured'] ),
 				'name'          => isset( $tier['name'] ) && '' !== trim( (string) $tier['name'] ) ? sanitize_text_field( $tier['name'] ) : $fallback['name'],
 				'description'   => isset( $tier['description'] ) && '' !== trim( (string) $tier['description'] ) ? sanitize_text_field( $tier['description'] ) : $fallback['description'],
 				'monthly_price' => isset( $tier['monthly_price'] ) ? max( 0, absint( $tier['monthly_price'] ) ) : $fallback['monthly_price'],
@@ -153,7 +167,7 @@ class TCNexus_Registration_Settings {
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="tcnexus_save_registration_settings" />
 				<?php wp_nonce_field( 'tcnexus_save_registration_settings' ); ?>
-				<?php self::render_pricing_section( self::get_paid_membership_settings() ); ?>
+				<?php TCNexus_Pricing_Editor::render( self::get_paid_membership_settings() ); ?>
 				<div class="tcn-popup-details__actions"><button type="submit" class="tcn-btn-ghost">Save Popup Details</button></div>
 			</form>
 		</div>
@@ -227,6 +241,11 @@ class TCNexus_Registration_Settings {
 		}
 		if ( isset( $input['paid_membership'] ) && is_array( $input['paid_membership'] ) ) {
 			update_option( self::PAID_MEMBERSHIP_OPTION_NAME, self::normalize_paid_membership( $input['paid_membership'] ) );
+		}
+		if ( isset( $input['pricing_editor'] ) ) {
+			$pricing = json_decode( $input['pricing_editor'], true );
+			if ( ! is_array( $pricing ) ) { wp_die( 'Invalid pricing settings.' ); }
+			update_option( self::PAID_MEMBERSHIP_OPTION_NAME, self::normalize_paid_membership( $pricing ) );
 		}
 		wp_safe_redirect( admin_url( 'admin.php?page=tcnexus-registration-settings&saved=1' ) );
 		exit;

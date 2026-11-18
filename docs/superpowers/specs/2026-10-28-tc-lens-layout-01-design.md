@@ -9,7 +9,7 @@ Create a separate local Angular page named **TC Lens Layout 01** at `/tc-lens-la
 The desktop page contains four regions:
 
 1. A thin, full-width top frame for TC Nexus login and account details.
-2. An upper-left iframe containing the existing TC Nexus lesson player at `/courses/55/lessons/5501?level=beginner`, which loads Mastering the Greeks lesson 1 through the shared Plyr experience.
+2. An upper-left iframe containing the existing TC Nexus lesson player at `/courses/55/lessons/66?level=beginner`, which loads Mastering the Greeks lesson 1 through the shared Plyr experience.
 3. A lower-left frame reserved for the LLM experience. This frame is exactly `250px` tall.
 4. A tall right-hand frame containing the existing TC Lens app iframe. Its current source and app behavior remain unchanged, and its column is exactly `400px` wide.
 
@@ -37,7 +37,7 @@ The page must not create horizontal scrolling. The lesson-player iframe preserve
 ## Initial Content and States
 
 - The login/account frame contains clearly labeled local placeholder account details.
-- The video frame loads `/courses/55/lessons/5501?level=beginner` in a same-origin iframe, reusing the existing Plyr-based lesson player.
+- The video frame loads `/courses/55/lessons/66?level=beginner` in a same-origin iframe, reusing the existing Plyr-based lesson player.
 - The LLM frame is a labeled placeholder for the future LLM interface.
 - The right frame loads the existing TC Lens app in a real iframe.
 - Each iframe has an accessible title.

@@ -1,0 +1,179 @@
+@if (authModal.isOpen()) {
+  <div class="auth-modal-overlay" [class.auth-modal-overlay--choice]="authModal.mode() === 'choice'" (click)="close()">
+    <div class="auth-modal" [style]="popupStyles()" [class.auth-modal--registration]="authModal.mode() === 'register'" [class.auth-modal--choice]="authModal.mode() === 'choice'" [class.auth-modal--paid]="authModal.mode() === 'paid'" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Membership">
+      @if (authModal.mode() !== 'choice' && authModal.mode() !== 'paid') {
+        <button type="button" class="auth-modal__close" aria-label="Close" (click)="close()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      }
+
+      @if (authModal.mode() === 'register') {
+        <section class="registration-body" [class.registration-body--revealed]="membershipRevealed()" [class.registration-body--interlude]="oneMoreThing() && !membershipRevealed()" [class.registration-body--leaving]="oneMoreThing()">
+          <div class="registration-free" [attr.inert]="oneMoreThing() ? '' : null" [attr.aria-hidden]="oneMoreThing()">
+          <h2 class="registration-title">{{ copy('heading') }}</h2>
+          <p class="registration-reassurance">{{ copy('reassurance') }}</p>
+          <p class="registration-intro">{{ copy('intro') }}</p>
+          <form class="registration-form" [attr.novalidate]="animationTestMode ? '' : null" (submit)="revealMembership($event)">
+            <input id="registration-name" name="name" type="text" autocomplete="name" required aria-label="Name" [placeholder]="copy('name')" class="auth-modal__input" [disabled]="status() !== 'idle' && status() !== 'error'" />
+            <input #emailInput id="registration-email" name="email" type="email" autocomplete="email" required aria-label="Email" [placeholder]="copy('email')" class="auth-modal__input" [disabled]="status() !== 'idle' && status() !== 'error'" />
+            <p class="registration-curiosity">{{ copy('curious') }}</p>
+            @if (status() === 'error') { <p class="auth-modal__error" role="alert">{{ errorMessage() }}</p> }
+            <button type="submit" class="auth-modal__submit" [disabled]="status() === 'submitting' || status() === 'success'">
+              @if (status() === 'submitting') { <span class="auth-modal__spinner" aria-hidden="true"></span>{{ copy('creating') }} } @else if (status() === 'success') { {{ copy('created') }} } @else { {{ copy('freeButton') }} }
+            </button>
+          </form>
+          <p class="registration-privacy">{{ copy('privacy') }}</p>
+          </div>
+          <div class="registration-interlude" role="status" aria-live="polite" [attr.aria-hidden]="!oneMoreThing() || membershipRevealed()">
+            <p>{{ copy('transition') }}</p>
+          </div>
+          <section class="registration-membership" [attr.inert]="membershipRevealed() ? null : ''" [attr.aria-hidden]="!membershipRevealed()">
+            <h2 class="registration-title">{{ copy('offerHeading') }}</h2>
+            <p>@for (part of savingsParts(); track $index) { @if (part.discount) {<strong class="registration-shimmer">{{ part.text }}</strong>} @else {<span>{{ part.text }}</span>} }</p>
+            <p><em>{{ copy('perks') }}</em></p>
+            <ul>
+              <li><strong class="registration-shimmer">{{ copy('perk1') }}</strong></li>
+              <li><strong class="registration-shimmer">{{ copy('perk2') }}</strong></li>
+            </ul>
+            <p>{{ copy('duration') }}</p>
+            <div class="registration-offer-actions">
+              <button type="button" class="auth-modal__submit registration-reward" (click)="authModal.open('paid')">{{ copy('reward') }}</button>
+              <button type="button" class="auth-modal__submit registration-reward" (click)="close()">{{ copy('dismiss') }}</button>
+            </div>
+            <p class="registration-curiosity registration-restraint">{{ copy('restraint') }}</p>
+          </section>
+        </section>
+      } @else if (authModal.mode() === 'paid') {
+        @let pricing = settings().pricing;
+        <section class="auth-modal__paid-card">
+          <button type="button" class="auth-modal__close" [attr.aria-label]="pricing.close_label" (click)="close()">{{ pricing.close_label }}</button>
+          <div class="auth-modal__paid-heading">
+            <div><h2 class="auth-modal__title">{{ pricing.heading }}</h2><p class="auth-modal__text">{{ pricing.message }}</p></div>
+            <div class="auth-modal__billing"><button type="button" [class.active]="!annualBilling()" (click)="setBilling(false)">Monthly</button><button type="button" [class.active]="annualBilling()" (click)="setBilling(true)">Annual <span [class.auth-modal__save-active]="annualBilling()">SAVE {{ pricing.save_percent }}%</span></button></div>
+          </div>
+          <div class="auth-modal__paid-grid">
+            @for (tier of pricing.tiers; track tier.name; let i = $index) {
+              @if (tier.visible) {
+                <article class="auth-modal__paid-tier" [class.auth-modal__paid-tier--featured]="i === 1">
+                  @if (i === 1) { <span class="auth-modal__paid-badge">Most popular</span> }
+                  <h3>{{ tier.name }}</h3><p class="auth-modal__paid-description">{{ tier.description }}</p>
+                  <div class="auth-modal__paid-price">@for (symbol of [pricing.currency]; track symbol + '-' + priceVersion()) {<span class="auth-modal__price-symbol">{{ symbol }}</span>}@for (digit of priceDigits(tier.monthly_price); track digit + '-' + priceVersion(); let digitIndex = $index) {<span class="auth-modal__price-digit" [class.auth-modal__price-digit--first]="digitIndex === 0" [class.auth-modal__price-digit--second]="digitIndex === 1" [style.animation-delay.ms]="digitIndex * 300">{{ digit }}</span>}<small>/ month</small></div>
+                  @if (annualBilling()) { <p class="auth-modal__paid-note">Billed annually · save {{ pricing.save_percent }}%</p> }
+                  <ul>@for (bullet of tier.bullets; track bullet) {<li>{{ bullet }}</li>}</ul>
+                  <button type="button" class="auth-modal__submit auth-modal__paid-button">{{ tier.button_label }}</button>
+                </article>
+              }
+            }
+          </div>
+        </section>
+      } @else if (authModal.mode() === 'choice') {
+        @let registerCopy = settings().registration;
+        @let paidCopy = settings().paid_member;
+        <section class="auth-modal__choice-card">
+          <button type="button" class="auth-modal__close" aria-label="Close popup" (click)="close()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+          @if (registerCopy.media.type === 'image' && registerCopy.media.url) {
+            <img class="auth-modal__media" [src]="registerCopy.media.url" [alt]="registerCopy.media.alt" />
+          } @else if (registerCopy.media.type === 'video' && registerCopy.media.url) {
+            <video class="auth-modal__media" [src]="registerCopy.media.url" autoplay muted loop playsinline></video>
+          }
+          <div class="auth-modal__choice-body">
+            <h2 class="auth-modal__title">{{ registerCopy.heading }}</h2>
+            <form (submit)="submit($event)">
+              <input
+                #emailInput
+                type="email"
+                required
+                placeholder="you@example.com"
+                class="auth-modal__input"
+                [disabled]="status() === 'submitting'"
+              />
+              <p class="auth-modal__text">{{ registerCopy.message }}</p>
+              @if (status() === 'error') {
+                <p class="auth-modal__error">{{ errorMessage() }}</p>
+              }
+              <button type="submit" class="auth-modal__submit" [disabled]="status() === 'submitting' || status() === 'success'">
+                @if (status() === 'submitting') {
+                  <span class="auth-modal__spinner" aria-hidden="true"></span>Creating profile…
+                } @else if (status() === 'success') {
+                  Profile Created
+                } @else {
+                  {{ registerCopy.button_label }}
+                }
+              </button>
+            </form>
+            <div class="auth-modal__choice-divider" aria-hidden="true"><span>OR</span></div>
+            <h2 class="auth-modal__title">{{ paidCopy.heading }}</h2>
+            <p class="auth-modal__text">{{ paidCopy.message }}</p>
+            <button type="button" class="auth-modal__submit" (click)="authModal.open('paid')">{{ paidCopy.button_label }}</button>
+          </div>
+        </section>
+      } @else if (status() === 'success' && authModal.mode() === 'login') {
+        <h2 class="auth-modal__title">You're logged in</h2>
+        <p class="auth-modal__text">Welcome back.</p>
+      } @else if (authModal.mode() === 'login') {
+        <h2 class="auth-modal__title">Log In</h2>
+        <form (submit)="submitLogin($event)">
+          <input
+            #emailInput
+            type="email"
+            required
+            placeholder="you@example.com"
+            class="auth-modal__input"
+            [disabled]="status() === 'submitting'"
+          />
+          <input
+            #passwordInput
+            type="password"
+            required
+            placeholder="Password"
+            class="auth-modal__input"
+            [disabled]="status() === 'submitting'"
+          />
+          @if (status() === 'error') {
+            <p class="auth-modal__error">{{ errorMessage() }}</p>
+          }
+          <button type="submit" class="auth-modal__submit" [disabled]="status() === 'submitting'">
+            {{ status() === 'submitting' ? 'Logging in…' : 'Log In' }}
+          </button>
+        </form>
+      } @else {
+        @let copy = authModal.mode() === 'final_free' ? settings().final_free : settings().registration;
+        @if (copy.media.type === 'image' && copy.media.url) {
+          <img class="auth-modal__media" [src]="copy.media.url" [alt]="copy.media.alt" />
+        } @else if (copy.media.type === 'video' && copy.media.url) {
+          <video class="auth-modal__media" [src]="copy.media.url" autoplay muted loop playsinline></video>
+        }
+        <h2 class="auth-modal__title">{{ copy.heading }}</h2>
+        <form (submit)="submit($event)">
+          <input
+            #emailInput
+            type="email"
+            required
+            placeholder="you@example.com"
+            class="auth-modal__input"
+            [disabled]="status() === 'submitting'"
+          />
+          <p class="auth-modal__text">{{ copy.message }}</p>
+          @if (status() === 'error') {
+            <p class="auth-modal__error">{{ errorMessage() }}</p>
+          }
+          <button type="submit" class="auth-modal__submit" [disabled]="status() === 'submitting' || status() === 'success'">
+            @if (status() === 'submitting') {
+              <span class="auth-modal__spinner" aria-hidden="true"></span>Creating profile…
+            } @else if (status() === 'success') {
+              Profile Created
+            } @else {
+              {{ copy.button_label }}
+            }
+          </button>
+        </form>
+      }
+    </div>
+  </div>
+}

@@ -23,8 +23,7 @@ Start-Process powershell -ArgumentList @(
 ) -WindowStyle Normal
 
 Start-Process powershell -ArgumentList @(
-  '-NoExit', '-Command',
-  "Set-Location '$frontend'; npm start"
+  '-NoProfile', '-File', (Join-Path $repoRoot 'scripts\start-local-stack.ps1')
 ) -WindowStyle Normal
 
 $codeExe = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe"
@@ -37,6 +36,5 @@ if (Test-Path $workspaceFile) {
   Start-Process $codeExe -ArgumentList @($repoRoot)
 }
 
-Start-Sleep -Seconds 6
-Start-Process 'http://127.0.0.1:4200'
+Start-Sleep -Seconds 2
 Start-Process 'http://localhost:8082/wp-admin/'

@@ -1,0 +1,7 @@
+{
+  "type": "tc-lens-time-update",
+  "videoId": "35",
+  "chapter": "chapter-example-trade",
+  "message": "Explain this position and its risks.\n\nTrade context:\n{\n  \"underlying\": \"AAPL\",\n  \"assetType\": \"stock\",\n  \"stockLegs\": [\n    {\n      \"quantity\": 100,\n      \"entryPrice\": 258.11\n    },\n    {\n      \"quantity\": 50,\n      \"entryPrice\": 260.5\n    }\n  ],\n  \"strategy\": \"\",\n  \"legs\": [\n    {\n      \"action\": \"sell_to_open\",\n      \"side\": \"call\",\n      \"quantity\": 1,\n      \"strike\": 275,\n      \"expiration\": \"2026-11-20\",\n      \"entryPrice\": 12.05\n    },\n    {\n      \"action\": \"buy_to_open\",\n      \"side\": \"put\",\n      \"quantity\": 1,\n      \"strike\": 250,\n      \"expiration\": \"2026-11-20\",\n      \"entryPrice\": 4.2\n    }\n  ],\n  \"strikes\": [],\n  \"expiration\": null,\n  \"quantity\": 100,\n  \"entryPrice\": 258.11,\n  \"assumptions\": \"Explain this position and its risks.\"\n}",
+  "workflow": "ask"
+}

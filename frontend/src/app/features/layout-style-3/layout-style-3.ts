@@ -145,11 +145,45 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   }
   protected scheduleEventStyle(show: ScheduleEvent): string { const start = this.scheduleMinutes(show.start); return `left: ${Math.max(start - this.scheduleStartMinutes(), 0) / 30 * 92}px; width: ${Math.max(show.duration / 30 * 92 - 8, 84)}px;`; }
   protected scheduleEventClass(show: ScheduleEvent): string { return `live-schedule__event--${show.tone}`; }
-  protected scheduleNowStyle(): string { const minutes = new Date().getHours() * 60 + new Date().getMinutes(); return `left: ${Math.max(minutes - this.scheduleStartMinutes(), 0) / 30 * 92 + 76}px;`; }
+  protected scheduleNowStyle(): string { const minutes = new Date().getHours() * 60 + new Date().getMinutes(); return `left: ${Math.max(minutes - this.scheduleStartMinutes(), 0) / 30 * 92 + 92}px;`; }
   protected scheduleNowVisible(): boolean { return true; }
   protected scheduleEventTime(show: Course): string { const minutes = this.scheduleMinutes(show.live_start_time); return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`; }
   protected scheduleEventRange(show: ScheduleEvent): string { const end = this.scheduleMinutes(show.start) + show.duration; return `${show.start} – ${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`; }
-  protected beginScheduleDrag(event: PointerEvent): void { const viewport = event.currentTarget as HTMLElement; this.scheduleDragging = true; this.scheduleDragStartX = event.clientX; this.scheduleScrollStart = viewport.scrollLeft; viewport.setPointerCapture(event.pointerId); }
+  protected openScheduleEvent(show: ScheduleEvent, pointerEvent?: Event): void {
+    this.cancelScheduleEventClose();
+    if (pointerEvent instanceof MouseEvent) {
+      const popupWidth = 300;
+      const popupHeight = 400;
+      this.schedulePopupPosition.set({
+        x: Math.min(pointerEvent.clientX + 20, Math.max(16, window.innerWidth - popupWidth - 16)),
+        y: Math.min(Math.max(pointerEvent.clientY - popupHeight / 2, 16), Math.max(16, window.innerHeight - popupHeight - 16)),
+      });
+    }
+    const course = this.liveShowCourses().find(item => String(item.id) === String(show.id)) ?? {
+      id: Number(show.id) || 0,
+      title: show.title,
+      excerpt: 'Join us live on TC Nexus.',
+      thumbnail: null,
+      image: null,
+      course_types: ['Live Shows'],
+      lesson_count: 0,
+      overview_link: null,
+      live_start_time: show.start,
+      live_duration: String(show.duration),
+      hosts: [],
+      guests: [],
+    } as Course;
+    this.scheduleEventClosing.set(false);
+    this.selectedScheduleEvent.set(course);
+  }
+  protected closeScheduleEvent(): void { if (!this.selectedScheduleEvent() || this.scheduleEventClosing()) return; this.cancelScheduleEventClose(); this.scheduleEventCloseTimer = setTimeout(() => { this.scheduleEventClosing.set(true); setTimeout(() => { this.selectedScheduleEvent.set(null); this.scheduleEventClosing.set(false); }, 220); }, 120); }
+  protected cancelScheduleEventClose(): void { if (this.scheduleEventCloseTimer) { clearTimeout(this.scheduleEventCloseTimer); this.scheduleEventCloseTimer = undefined; } this.scheduleEventClosing.set(false); }
+  protected playScheduleEvent(show: ScheduleEvent, event: Event): void { event.stopPropagation(); void this.router.navigate(['/live-stream-layout'], { queryParams: { liveTitle: show.title } }); }
+  protected scheduleEventHost(show: Course): string { return show.hosts?.[0]?.name || 'TC Nexus'; }
+  protected scheduleEventHostPhoto(show: Course): string { return show.hosts?.[0]?.photo || profilePlaceholderUrl(show.hosts?.[0]?.id || 0); }
+  protected profilePlaceholderUrl(id: number): string { return profilePlaceholderUrl(id); }
+  protected scheduleEventDuration(show: Course): string { const minutes = Number(show.live_duration || 0); return minutes >= 60 ? `${Math.floor(minutes / 60)}${minutes % 60 ? ` hr ${minutes % 60} min` : ' hr'}` : `${minutes || 0} min`; }
+  protected beginScheduleDrag(event: PointerEvent): void { if ((event.target as HTMLElement).closest('.live-schedule__event')) return; const viewport = event.currentTarget as HTMLElement; this.scheduleDragging = true; this.scheduleDragStartX = event.clientX; this.scheduleScrollStart = viewport.scrollLeft; viewport.setPointerCapture(event.pointerId); }
   protected dragSchedule(event: PointerEvent): void { if (!this.scheduleDragging) return; const viewport = event.currentTarget as HTMLElement; viewport.scrollLeft = this.scheduleScrollStart - (event.clientX - this.scheduleDragStartX); }
   protected endScheduleDrag(): void { this.scheduleDragging = false; }
   private scheduleStartMinutes(): number { return 0; }
@@ -164,6 +198,10 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   protected readonly platformCourseItems = computed(() => this.courses().filter(course =>
     this.isPlatformCourse(course)));
   protected readonly featured = signal<Course | null>(null);
+  protected readonly selectedScheduleEvent = signal<Course | null>(null);
+  protected readonly scheduleEventClosing = signal(false);
+  protected readonly schedulePopupPosition = signal({ x: 24, y: 24 });
+  private scheduleEventCloseTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly featuredItems = computed(() => {
     const available = this.tradingOnly()
       ? this.tradingCourseItems()

@@ -18,9 +18,32 @@
 }
 
 .live-schedule {
-  margin: 2.5rem var(--page-gutter) 4rem;
+  margin: calc(2.5rem - 180px) 0 4rem;
   color: var(--paper);
 }
+
+.live-schedule > .style-row__title {
+  position: static;
+  margin: 0 0 1rem;
+}
+
+.live-schedule-event-popup { position: fixed; z-index: 1000; width: 300px; max-height: calc(100vh - 2rem); box-sizing: border-box; transform: none; padding: 1.35rem 1.35rem 20px; overflow-y: auto; color: #d7dfdd; background: #11191e; border: 1px solid rgba(242,240,232,.4); border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.62); pointer-events: auto; animation: live-schedule-popup-in .22s ease-in-out both; }
+.live-schedule-event-popup--closing { animation: live-schedule-popup-out .22s ease-out both; pointer-events: none; }
+@keyframes live-schedule-popup-in { from { opacity: 0; transform: translate(-50%, -50%) scale(1.08); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes live-schedule-popup-out { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -50%) scale(.94); } }
+.live-schedule-event-popup .calendar-event-popup__close { position: absolute; top: .55rem; right: .55rem; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #f2f0e8; cursor: pointer; font-size: 2rem; line-height: 1; }
+.live-schedule-event-popup .calendar-event-popup__close:hover { background: #fff; color: #151719; }
+.live-schedule-event-popup .calendar-event-popup__close > span { display: inline-block; transform: translateY(-2px); }
+.live-schedule-event-popup .calendar-event-popup__eyebrow { margin: 0 0 .8rem; color: #e6a3c7; font: 600 .64rem var(--font-mono); letter-spacing: .12em; }
+.live-schedule-event-popup h2 { max-width: 230px; margin: 0 0 .6rem; color: #d7dfdd; font: 600 1.35rem 'DM Sans', sans-serif; line-height: 1.15; }
+.live-schedule-event-popup .calendar-event-popup__schedule { display: flex; gap: .7rem; margin-bottom: 1rem; color: #e6a3c7; font: 500 .72rem var(--font-mono); }
+.live-schedule-event-popup .calendar-event-popup__schedule span + span { padding-left: .7rem; border-left: 1px solid #2a4650; color: #a8b7b5; }
+.live-schedule-event-popup .calendar-event-popup__people { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem; margin-bottom: 1.1rem; }
+.live-schedule-event-popup .calendar-event-popup__label { display: block; margin-bottom: .4rem; color: #718381; font: 600 .62rem var(--font-mono); letter-spacing: .1em; }
+.live-schedule-event-popup .calendar-event-popup__person { display: flex; align-items: center; gap: .45rem; min-width: 0; color: #d7dfdd; font: 500 .78rem 'DM Sans', sans-serif; }
+.live-schedule-event-popup .calendar-event-popup__person img { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; object-fit: cover; }
+.live-schedule-event-popup .calendar-event-popup__person span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-schedule-event-popup .calendar-event-popup__description { margin: 0; padding: 0 0 20px; color: #a8b7b5; font: .82rem/1.55 'DM Sans', sans-serif; }
 
 .live-schedule__viewport {
   position: relative;
@@ -38,7 +61,7 @@
 .live-schedule__grid {
   display: grid;
   min-width: 4492px;
-  grid-template-columns: 76px repeat(48, 92px);
+  grid-template-columns: 92px repeat(48, 92px);
 }
 
 .live-schedule__corner, .live-schedule__time, .live-schedule__day, .live-schedule__track {
@@ -50,26 +73,27 @@
 .live-schedule__corner { background: #151719; }
 
 .live-schedule__corner { grid-column: 1; min-height: 48px; }
-.live-schedule__time { min-height: 48px; padding: 14px 8px; color: var(--paper); text-align: center; font: 600 13px/1 var(--font-ui); }
-.live-schedule__day { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: rgba(255,255,255,.12); }
+.live-schedule__time { min-height: 48px; padding: 14px 8px; color: var(--paper); text-align: center; font: 600 18px/1 'Barlow', sans-serif; }
+.live-schedule__day { display: flex; align-items: center; gap: 8px; padding: 10px 15px; background: #000; }
 .live-schedule__day b { font: 600 12px/1 var(--font-ui); letter-spacing: .08em; }
 .live-schedule__day i { color: var(--paper-dim); font: italic 22px/1 var(--font-ui); }
-.live-schedule__day--today { background: rgba(230,163,199,.22); color: #e6a3c7; }
-.live-schedule__day--today i { color: #e6a3c7; }
+.live-schedule__day--today { background: #000; color: var(--paper); }
+.live-schedule__day--today i { color: var(--paper-dim); }
 .live-schedule__track { position: relative; grid-column: 2 / -1; min-height: 86px; background: linear-gradient(90deg, rgba(82,169,160,.06), transparent 65%); }
-.live-schedule__event { position: absolute; top: 10px; height: 66px; overflow: hidden; padding: 10px 12px; border: 1px solid rgba(82,169,160,.7); border-left: 5px solid #52a9a0; border-radius: 6px; background: #151719; color: var(--paper); cursor: pointer; text-align: left; }
+.live-schedule__event { position: absolute; top: 6px; height: 74px; overflow: hidden; padding: 12px 20px; border: 1px solid rgba(82,169,160,.7); border-left: 5px solid #52a9a0; border-radius: 7px; background: #151719; color: var(--paper); cursor: pointer; text-align: left; box-shadow: inset 0 0 18px rgba(255,255,255,.025); }
+.live-schedule__event:not(.live-schedule__event--red) { background-color: #151719; background-image: none !important; }
 .live-schedule__event::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 5px; background: #52a9a0; }
-.live-schedule__event--red { border-color: rgba(255,59,48,.7); border-left-color: #ff3b30; background: linear-gradient(to right, #151719 0%, rgba(255,59,48,.08) 50%, rgba(255,59,48,.32) 100%); }
-.live-schedule__event--red:hover { background: linear-gradient(to right, #151719 0%, rgba(255,59,48,.08) 50%, rgba(255,59,48,.32) 100%); color: var(--paper); }
+.live-schedule__event--red { border-color: rgba(139,30,63,.7); border-left-color: #8b1e3f; background-color: #151719; background-image: radial-gradient(circle at 100% 100%, rgba(139,30,63,1) 0%, rgba(139,30,63,0) 78%) !important; background-blend-mode: soft-light; }
+.live-schedule__event--red:hover { background-image: radial-gradient(circle at 100% 100%, rgba(139,30,63,1) 0%, rgba(139,30,63,0) 78%) !important; background-blend-mode: soft-light; color: var(--paper); }
 .live-schedule__event--red::before { background: #ff3b30; }
 .live-schedule__event-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .live-schedule__event strong, .live-schedule__event span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.live-schedule__event strong { font: 600 15px/1.2 var(--font-ui); }
+.live-schedule__event strong { font: 600 24px/1.15 'Barlow', sans-serif; }
 .live-schedule__event-title-row > strong { min-width: 0; }
-.live-schedule__event > span { margin-top: 7px; color: var(--paper-dim); font: 12px/1 var(--font-mono); }
-.live-schedule__live-badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 999px; background: #d93a3a; color: #fff; font: 600 10px/1 var(--font-ui); font-style: normal; letter-spacing: .04em; }
-.live-schedule__live-badge span { width: 5px; height: 5px; margin: 0; border-radius: 50%; background: #fff; }
-.live-schedule__event:hover { border-color: #fff; background: #fff; color: #151719; }
+.live-schedule__event > span { margin-top: 8px; color: var(--paper-dim); font: 20px/1 'Barlow', sans-serif; }
+.live-schedule__live-badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; background: #d93a3a; color: #fff; font: 600 13px/1 'Barlow', sans-serif; font-style: normal; letter-spacing: .04em; }
+.live-schedule__live-badge span { width: 6px; height: 6px; margin: 0; border-radius: 50%; background: #fff; }
+.live-schedule__event:not(.live-schedule__event--red):hover { border-color: #fff; background-image: none !important; color: var(--paper); }
 .live-schedule__now { position: absolute; top: 0; bottom: 0; width: 1px; pointer-events: none; background: rgba(255,59,48,.8); box-shadow: 0 0 8px rgba(255,59,48,.35); }
 .live-schedule__now span { position: absolute; top: 0; left: -4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; }
 

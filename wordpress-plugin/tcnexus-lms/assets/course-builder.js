@@ -1,4 +1,6 @@
 (function () {
+  var isLiveShowsPage = new URLSearchParams(window.location.search).get('page') === 'tcnexus-live-shows';
+
   // root is Course Builder's own wrapper — some sections below (tabs, slug
   // mirroring, the quick-create-person modal) only ever exist on that page
   // and are gated on it directly. The generic subsystems (custom selects,
@@ -30,6 +32,11 @@
     popup.addEventListener('click', function (event) { var button = event.target.closest('[data-time-value]'); if (!button) return; input.value = button.dataset.timeValue; trigger.firstChild.textContent = button.textContent; popup.querySelectorAll('.is-selected').forEach(function (item) { item.classList.remove('is-selected'); }); button.classList.add('is-selected'); close(); });
   });
   document.addEventListener('click', function (event) { if (!event.target.closest('[data-date-picker], [data-time-picker]')) document.querySelectorAll('.tcn-schedule-picker.is-open').forEach(function (picker) { picker.classList.remove('is-open'); var popup = picker.querySelector('[data-date-popup], [data-time-popup]'); if (popup) popup.hidden = true; }); });
+
+  // The Live Shows controller owns the form, language dialog, and submit
+  // handlers. Keep the shared schedule picker above, but avoid attaching a
+  // second builder controller to the same form.
+  if (isLiveShowsPage) return;
 
   document.querySelectorAll('.tcn-save-confirmation').forEach(function (notice) {
     window.setTimeout(function () {
@@ -514,12 +521,20 @@
          if (allowCourseNavigation || ((!courseFormDirty && !mustSetCourseType())) || !event.target) {
           return;
         }
+        var link = event.target.closest ? event.target.closest('a[href]') : null;
+        if (link && window.TCNexusNavigationGuard &&
+          window.TCNexusNavigationGuard.isInternalBuilderNavigation(link.href, window.location.href)) {
+          // Language and season tabs reload this same builder with new query
+          // values. They are safe editor navigation and must not trigger the
+          // browser's native unsaved-changes prompt.
+          allowCourseNavigation = true;
+          return;
+        }
         // Tabs, language controls, and other controls inside the builder are
         // not exits from the builder page and must never open this modal.
         if (root.contains(event.target)) {
           return;
         }
-        var link = event.target.closest ? event.target.closest('a[href]') : null;
         if (!link || link.target === '_blank' || link.hasAttribute('download')) {
           return;
         }
@@ -538,7 +553,8 @@
       }, true);
 
       window.addEventListener('beforeunload', function (event) {
-         if (!allowCourseNavigation && (courseFormDirty || mustSetCourseType())) {
+         var isLiveShowsPage = new URLSearchParams(window.location.search).get('page') === 'tcnexus-live-shows';
+         if (!isLiveShowsPage && !allowCourseNavigation && (courseFormDirty || mustSetCourseType())) {
           event.preventDefault();
           event.returnValue = '';
         }

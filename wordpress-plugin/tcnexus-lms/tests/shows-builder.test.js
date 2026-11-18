@@ -28,3 +28,7 @@ assert.match(builderJs, /isShowBuilder/);
 assert.match(builderJs, /var contentUnit = isShowBuilder \? 'Episodes' : 'lessons'/);
 assert.match(builderJs, /including its levels and ' \+ contentUnit \+ '\.'/);
 assert.doesNotMatch(builderJs, /window\.confirm\('Remove this language/);
+assert.match(builder, /\$submitted_title\s*=\s*sanitize_text_field\( wp_unslash\( \$_POST\['course_title'\] \?\? '' \) \)/, 'Shows save reads the visible title field');
+assert.match(builder, /\$is_show\s*&&\s*''\s*!==\s*\$submitted_title\s*\?\s*\$submitted_title/, 'Shows prefer the visible title over a stale hidden season title');
+assert.match(builder, /'post_title'\s*=>\s*\$is_show\s*\?\s*\(\s*\$base_title/, 'Shows write their post title directly from the visible title');
+assert.match(builderJs, /if \(isShowBuilder && headerTitle\)\s*\{[\s\S]*data-level-title/, 'Shows mirror the visible title into their active season immediately before saving');

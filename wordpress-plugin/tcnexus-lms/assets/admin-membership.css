@@ -298,6 +298,11 @@
   .tcn-membership-table-card__header { align-items: flex-start; flex-direction: column; }
 }
 
+.tcn-popup-details-wrap {
+  /* The popup editor is a working canvas: use the available admin width. */
+  width: calc(100vw - 200px);
+  max-width: none;
+}
 .tcn-popup-details-wrap .tcn-membership-header { margin-bottom: 20px; }
 .tcn-popup-details-wrap form { margin: 0; }
 .tcn-popup-card { margin-bottom: 20px; border: 1px solid var(--tcn-border); border-radius: var(--tcn-radius-md); background: var(--tcn-bg); box-shadow: var(--tcn-shadow-2); overflow: hidden; }
@@ -384,3 +389,4 @@
 .tcn-animation-actions__buttons .tcn-btn-ghost { border: 1px solid var(--tcn-border); background: var(--tcn-bg); color: var(--tcn-text); }
 .tcn-animation-actions__buttons .tcn-btn-primary { border: 1px solid var(--tcn-primary-strong); background: var(--tcn-primary-strong); color: var(--tcn-primary-text); }
 @media (max-width: 800px) { .tcn-animation-panel__header, .tcn-animation-actions { align-items: flex-start; flex-direction: column; } .tcn-animation-preset-picker { align-items: flex-start; flex-direction: column; width: 100%; } .tcn-animation-preset-picker select { width: 100%; } .tcn-animation-fields { grid-template-columns: 1fr; gap: 0; } .tcn-animation-actions__buttons { flex-wrap: wrap; } }
+@media (max-width: 960px) { .tcn-popup-details-wrap { width: auto; } }

@@ -6,6 +6,9 @@ Layout Fixes and Mokups/
 Video player design elements/
 frontend/public/video/trading-royal-promo.mp4
 
+# Local Photoshop working files
+*.psd
+
 .vercel
 .env*
 .worktrees/

@@ -15,6 +15,38 @@
 .leg .remove { align-self: end; margin-bottom: 3.5px; }
 .timing > .remove { align-self: end; margin-bottom: 4.5px; }
 @media (max-width: 760px) { .leg > .remove { top: 50%; transform: translateY(-50%); margin-bottom: 0; } }
+.asset-toggle { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 270px; max-width: 100%; padding: 4px; margin-bottom: 20px; border: 1px solid var(--border); border-radius: 24px; background: var(--sunken); }
+.asset-toggle::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: 20px; background: var(--mint); box-shadow: 0 1px 3px #12352c12; transition: transform 180ms ease; }
+.asset-toggle[data-asset="crypto"]::before { transform: translateX(100%); }
+.asset-toggle label { position: relative; display: grid; place-items: center; min-height: 34px; gap: 0; border-radius: 20px; color: var(--dim); font-size: 12px; font-weight: 500; cursor: pointer; }
+.asset-toggle label:has(input:checked) { color: var(--green); font-weight: 600; }
+.asset-toggle label:has(input[value="crypto"]:not(:checked)) > span { opacity: .6; }
+.asset-toggle label:has(input:focus-visible) { outline: 2px solid var(--strong); outline-offset: 2px; }
+.asset-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; padding: 0; }
+.underlying { grid-template-columns: 1fr 1fr 42px; }
+@media(max-width:760px) { .underlying { grid-template-columns: 1fr 1fr 38px; } }
+@media(prefers-reduced-motion:reduce) { .asset-toggle::before { transition: none; } }
+.ticker-actions { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+.ticker-actions .ticker { flex: 1 1 270px; }
+.leg-add { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 39px; padding: 0 16px; border: 1px solid #b6d8ca; border-radius: 20px; background: #e5f2eb; color: var(--green); font-size: 12px; font-weight: 500; }
+.leg-add:hover { background: var(--mint); }
+.leg-add:disabled { background: #eeece5; border-color: #e3e0d7; color: #aaa69b; cursor: not-allowed; box-shadow: none; }
+.leg-add:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.leg-add > span { font-size: 20px; line-height: 1; transform: translateY(-1px); }
+.underlying { grid-template-columns: 88px 1fr 1fr 30px; gap: 12px; margin-top: 10px; padding: 15px 12px 15px 16px; border: 1px solid var(--border); border-left: 3px solid #b6a0bd; border-bottom: 1px solid #b6a0bd; border-radius: 8px; background: #faf9f4; }
+.underlying > .stock-label { align-self: center; font-size: 12px; font-weight: 500; color: #786080; }
+.underlying label { font-size: 11px; }
+.underlying input { height: 37px; background: var(--bg); }
+.underlying > .remove { align-self: end; margin-bottom: 3.5px; }
+@media(max-width:600px) { .underlying { grid-template-columns: 1fr 1fr 30px; } .underlying > .stock-label { grid-column: 1 / -1; } }
+#stock-legs, #legs { padding-right: 50px; }
+.underlying { position: relative; }
+.row-add { position: absolute; right: -50px; top: 50%; transform: translateY(-50%); margin: 0; }
+.row-add[hidden] { display: none; }
+.options-head[hidden] { display: none; }
+.row-add:disabled { background: #eeece5; border-color: #e3e0d7; color: #aaa69b; cursor: not-allowed; }
+.row-add:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+@media(max-width:760px) { .leg > .row-add { position: absolute; right: -50px; top: 50%; transform: translateY(-50%); } }
 </style>
 </head>
 <body>
@@ -30,23 +62,40 @@
 <span class="remove" title="Message controls shown for context" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></span>
 </div>
 <div class="section-title">Underlying<span class="line"></span></div>
-<label class="ticker">Ticker<small>Enter manually. All positions below use this ticker.</small><input id="ticker" aria-label="Ticker" value="AAPL" autocomplete="off" spellcheck="false"></label>
-<div class="underlying">
-<label>Shares<input type="number" aria-label="Shares" min="0" step="any" value="100"></label>
-<label>Type<select aria-label="Asset type"><option selected>Stock</option><option>Crypto</option></select></label>
-<label>Price ($)<input type="number" aria-label="Underlying price" min="0" step="0.01" value="258.11"></label>
-<button class="plus" id="add" aria-label="Add option leg" title="Add Call or Put"><span aria-hidden="true">+</span></button>
+<div class="asset-toggle" role="radiogroup" aria-label="Asset type" data-asset="stock">
+<label><input type="radio" name="assetType" value="stock" checked><span>Stock</span></label>
+<label><input type="radio" name="assetType" value="crypto"><span>Crypto</span></label>
 </div>
-<div class="options-head"><span>Options <span class="badge" id="symbol">AAPL</span></span><small>Use + to add a Call or Put</small></div>
+<div class="ticker-actions">
+<label class="ticker">Ticker<small>Enter manually. All positions below use this ticker.</small><input id="ticker" aria-label="Ticker" value="" autocomplete="off" spellcheck="false"></label>
+<button type="button" class="leg-add" id="add-stock" disabled title="Enter a valid ticker first"><span aria-hidden="true">+</span> Stock leg</button>
+<button type="button" class="leg-add" id="add" disabled title="Enter a valid ticker first"><span aria-hidden="true">+</span> Options leg</button>
+</div>
+<div class="options-head" id="stock-heading" hidden><span>Stock</span></div>
+<div id="stock-legs" aria-live="polite"></div>
+<div class="options-head" id="options-heading" hidden><span>Options <span class="badge" id="symbol" hidden></span></span><small>Use + Options leg to add a Call or Put</small></div>
 <div id="legs" aria-live="polite"></div>
+<button type="button" class="plus row-add" id="more-stock" disabled aria-label="Add another stock leg" title="Enter a valid ticker first"><span aria-hidden="true">+</span></button>
+<button type="button" class="plus row-add" id="more-options" disabled aria-label="Add another options leg" title="Enter a valid ticker first"><span aria-hidden="true">+</span></button>
 <label class="notes">Lesson assumptions<small>Context TC Lens should use for the calculation.</small><textarea aria-label="Lesson assumptions" placeholder="Add learning or recalculation assumptions…"></textarea></label>
 <footer><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg>Changing the ticker applies to the underlying and every option row.</footer>
 </section></div>
 </article>
-<div class="legend"><span>Preview only · Example values · Changes are not saved</span><span>Add rows, change Call/Put, or open the expiry calendar.</span></div>
+<div class="legend"><span>Preview only · Changes are not saved</span><span>Enter a ticker, then add stock or options legs.</span></div>
 </main>
 <script>
 const legs=document.getElementById('legs');let sequence=0;
+const moreStock=document.getElementById('more-stock');
+const moreOptions=document.getElementById('more-options');
+function positionAddButtons(){
+ [[document.getElementById('stock-legs'),'.underlying',moreStock],[legs,'.leg',moreOptions]].forEach(([list,selector,button])=>{
+  const rows=list.querySelectorAll(selector);const last=rows[rows.length-1];
+  document.getElementById(list.id==='stock-legs'?'stock-heading':'options-heading').hidden=!last;
+  button.hidden=!last;
+  if(last)last.append(button);else list.after(button);
+ });
+}
+document.querySelectorAll('input[name="assetType"]').forEach(input=>input.addEventListener('change',()=>{document.querySelector('.asset-toggle').dataset.asset=input.value;syncTicker();}));
 const trash='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
 function addLeg(side='Call',action='Buy to Open',strike='',premium=''){
  legs.querySelector('.empty')?.remove();const row=document.createElement('div');row.className='leg';row.dataset.side=side;row.setAttribute('role','group');row.setAttribute('aria-label','Option leg '+(++sequence));
@@ -54,12 +103,29 @@ function addLeg(side='Call',action='Buy to Open',strike='',premium=''){
  const selects=row.querySelectorAll('select');selects[0].value=side;selects[1].value=action;selects[0].onchange=()=>row.dataset.side=selects[0].value;
  row.querySelector('[aria-label="Strike"]').value=strike;row.querySelector('[aria-label="Premium"]').value=premium;
  if(strike)row.querySelector('[type=date]').value='2026-11-20';
- row.querySelector('button').onclick=()=>{row.remove();if(!legs.children.length)legs.innerHTML='<div class="empty">No options added. Use the + beside Price to add a Call or Put.</div>'};
- legs.append(row);return row;
+ row.querySelector('button').onclick=()=>{row.remove();positionAddButtons();};
+ legs.append(row);positionAddButtons();return row;
 }
 document.getElementById('add').onclick=()=>addLeg().querySelector('select').focus();
-document.getElementById('ticker').oninput=e=>{document.getElementById('symbol').textContent=e.target.value.trim().toUpperCase()||'No ticker'};
-addLeg('Call','Sell to Open','275.00','12.05');addLeg('Put','Buy to Open','265.00','20.30');
+function addStock(){
+ const row=document.createElement('div');row.className='underlying';row.setAttribute('role','group');row.setAttribute('aria-label','Stock leg');
+ row.innerHTML='<span class="stock-label">Stock</span><label>Shares<input type="number" aria-label="Shares" min="0" step="any"></label><label>Price ($)<input type="number" aria-label="Underlying price" min="0" step="0.01"></label><button type="button" class="remove" aria-label="Remove stock leg" title="Remove stock leg">'+trash+'</button>';
+ row.querySelector('button').onclick=()=>{row.remove();positionAddButtons();};document.getElementById('stock-legs').append(row);positionAddButtons();row.querySelector('input').focus();
+}
+document.getElementById('add-stock').onclick=addStock;
+moreStock.onclick=addStock;
+moreOptions.onclick=()=>addLeg().querySelector('select').focus();
+function syncTicker(){
+ const ticker=document.getElementById('ticker');const value=ticker.value.trim().toUpperCase();
+ const crypto=document.querySelector('input[name="assetType"]:checked').value==='crypto';
+ const valid=/^[A-Z]{1,6}(?:[.-][A-Z]{1,2})?$/.test(value);
+ document.querySelectorAll('#add-stock,#add,.row-add').forEach(button=>{button.disabled=crypto||!valid;button.title=crypto?'Crypto setup will be added later':valid?'':'Enter a valid ticker first';});
+ ticker.setAttribute('aria-invalid',String(!crypto&&value.length>0&&!valid));
+ const symbol=document.getElementById('symbol');symbol.textContent=value;symbol.hidden=!valid;
+}
+document.getElementById('ticker').oninput=syncTicker;
+positionAddButtons();
+syncTicker();
 </script>
 </body>
 </html>

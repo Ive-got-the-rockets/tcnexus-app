@@ -54,7 +54,7 @@ export class LivePlayerPage {
       description: catalogShow.excerpt || 'Join us live on TC Nexus.',
       host: catalogShow.hosts?.[0]?.name || 'TC Nexus',
       hostPhotoUrl: catalogShow.hosts?.[0]?.photo || null,
-      guests: [],
+      guests: catalogShow.guests || [],
       thumbnailUrl: catalogShow.image || catalogShow.thumbnail || '/shows/the-primer-BG-ratio-8by3.jpg',
       embedUrl: '/live-stream-layout',
       vimeoLiveEventId: catalogShow.vimeo_live_event_id || undefined,

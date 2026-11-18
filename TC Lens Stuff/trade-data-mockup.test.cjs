@@ -1,0 +1,71 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { createRequire } = require('node:module');
+const { JSDOM } = createRequire(path.join(__dirname, '../frontend/package.json'))('jsdom');
+const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'trade-data-mockup.html'), 'utf8'), { runScripts: 'dangerously' });
+const d = dom.window.document;
+const get = id => d.getElementById(id);
+const rows = selector => Array.from(d.querySelectorAll(selector));
+const change = (field, value, event = 'input') => {
+  field.value = value;
+  field.dispatchEvent(new dom.window.Event(event, { bubbles: true }));
+};
+const empty = () => {
+  assert.equal(rows('#stock-legs .underlying, #legs .leg').length, 0);
+  for (const id of ['stock-heading', 'options-heading', 'more-stock', 'more-options']) assert.ok(get(id).hidden, id + ' hidden when empty');
+};
+empty();
+assert.equal(get('ticker').value, '');
+get('add-stock').click(); get('add').click();
+empty();
+change(get('ticker'), '123!');
+assert.ok(get('add-stock').disabled && get('add').disabled);
+change(get('ticker'), 'aapl');
+assert.ok(!get('add-stock').disabled && !get('add').disabled);
+empty(); // A ticker alone must never create cards.
+get('add-stock').click();
+let stock = rows('#stock-legs .underlying')[0];
+assert.equal(stock.querySelector('input').value, '');
+change(stock.querySelector('[aria-label="Shares"]'), '100');
+change(stock.querySelector('[aria-label="Underlying price"]'), '258.11');
+get('more-stock').click();
+assert.equal(rows('#stock-legs .underlying').length, 2);
+assert.equal(get('more-stock').parentElement, rows('#stock-legs .underlying').at(-1));
+assert.equal(stock.querySelector('[aria-label="Shares"]').value, '100');
+get('add').click();
+let option = rows('#legs .leg')[0];
+assert.equal(option.querySelector('[aria-label="Strike"]').value, '');
+change(option.querySelector('[aria-label="Option type"]'), 'Put', 'change');
+assert.equal(option.dataset.side, 'Put');
+change(option.querySelector('[aria-label="Option action"]'), 'Sell to Open', 'change');
+change(option.querySelector('[aria-label="Contracts"]'), '2');
+change(option.querySelector('[aria-label="Strike"]'), '275');
+change(option.querySelector('[aria-label="Expiry"]'), '2026-11-20');
+change(option.querySelector('[aria-label="Premium"]'), '12.05');
+get('more-options').click();
+assert.equal(rows('#legs .leg').length, 2);
+assert.equal(get('more-options').parentElement, rows('#legs .leg').at(-1));
+assert.equal(option.querySelector('[aria-label="Premium"]').value, '12.05');
+assert.equal(option.querySelector('[aria-label="Option type"]').value, 'Put');
+for (const [selector, button] of [['#stock-legs .underlying', 'more-stock'], ['#legs .leg', 'more-options']]) {
+  rows(selector).at(-1).querySelector('.remove').click();
+  assert.equal(get(button).parentElement, rows(selector).at(-1));
+}
+change(get('ticker'), '');
+for (const id of ['add-stock', 'add', 'more-stock', 'more-options']) assert.ok(get(id).disabled);
+// Temporarily invalid text must not erase already entered positions.
+assert.equal(option.querySelector('[aria-label="Premium"]').value, '12.05');
+change(get('ticker'), 'MSFT');
+assert.equal(get('symbol').textContent, 'MSFT');
+d.querySelector('input[value="crypto"]').click();
+assert.ok(get('add-stock').disabled && get('add').disabled, 'Crypto remains deferred');
+d.querySelector('input[value="stock"]').click();
+assert.ok(!get('add').disabled);
+rows('#stock-legs .underlying, #legs .leg').forEach(row => row.querySelector('.remove').click());
+empty();
+get('add-stock').click(); get('add').click();
+assert.equal(rows('#stock-legs .underlying, #legs .leg').length, 2);
+assert.ok(!get('stock-heading').hidden && !get('options-heading').hidden);
+dom.window.close();
+console.log('Stock mockup flow passes: empty start, ticker gating, both first/repeat add paths, independent values, Call/Put, removals, re-add, and deferred Crypto.');

@@ -145,49 +145,99 @@
     if (notify) editor.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  function syncEditor(editor) {
+    var ticker = editor.querySelector('[data-trade-ticker]');
+    var symbol = ticker.value.trim().toUpperCase();
+    var asset = editor.querySelector('[data-trade-asset]:checked');
+    var crypto = asset && asset.value === 'crypto';
+    var valid = /^[A-Z]{1,6}(?:[.-][A-Z]{1,2})?$/.test(symbol);
+    var toggle = editor.querySelector('.tcn-trade-asset');
+    if (toggle) toggle.dataset.asset = crypto ? 'crypto' : 'stock';
+    ticker.setAttribute('aria-invalid', String(!crypto && !!symbol && !valid));
+    var badge = editor.querySelector('[data-trade-symbol]');
+    if (badge) { if (badge.textContent !== symbol) badge.textContent = symbol; badge.hidden = !valid; }
+    if (!editor._tcnAdds) editor._tcnAdds = [editor.querySelector('[data-stock-more]'), editor.querySelector('[data-trade-more]')];
+    [['[data-stock-legs]', '.tcn-stock-leg', '[data-stock-heading]'], ['[data-trade-legs]', '.tcn-trade-leg', '[data-options-heading]']].forEach(function (config, i) {
+      var list = editor.querySelector(config[0]);
+      if (!list) return;
+      var rows = list.querySelectorAll(config[1]);
+      var last = rows[rows.length - 1];
+      var heading = editor.querySelector(config[2]);
+      if (heading) heading.hidden = !last;
+      var button = editor._tcnAdds[i];
+      if (button) {
+        button.hidden = !last;
+        if (last && button.parentElement !== last) last.appendChild(button);
+        else if (!last && !button.isConnected) list.after(button);
+      }
+    });
+    editor.querySelectorAll('[data-stock-add], [data-trade-add], [data-stock-more], [data-trade-more]').forEach(function (button) {
+      button.disabled = ticker.disabled || crypto || !valid;
+      button.title = crypto ? 'Crypto setup will be added later' : valid ? '' : 'Enter a valid ticker first';
+    });
+  }
+
   document.addEventListener('click', function (event) {
-    var add = event.target.closest('[data-trade-add]');
-    var remove = event.target.closest('[data-trade-remove]');
+    var add = event.target.closest('[data-trade-add], [data-trade-more], [data-stock-add], [data-stock-more]');
+    var remove = event.target.closest('[data-trade-remove], [data-stock-remove]');
     if (!add && !remove) return;
     var editor = event.target.closest('[data-tc-lens-trade-editor]');
     if (!editor) return;
     event.preventDefault();
     event.stopPropagation();
+    var stock = !!event.target.closest('[data-stock-add], [data-stock-more], [data-stock-remove]');
     if (remove) {
-      var row = remove.closest('.tcn-trade-leg');
+      var row = remove.closest('.tcn-trade-leg, .tcn-stock-leg');
       var next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
-      (next ? next.querySelector('select') : editor.querySelector('[data-trade-add]')).focus();
+      (next ? next.querySelector('select, input') : editor.querySelector(stock ? '[data-stock-add]' : '[data-trade-add]')).focus();
     } else {
-      var list = editor.querySelector('[data-trade-legs]');
-      var template = editor.querySelector('[data-trade-leg-template]');
+      syncEditor(editor);
+      if (add.disabled) return;
+      var list = editor.querySelector(stock ? '[data-stock-legs]' : '[data-trade-legs]');
+      var template = editor.querySelector(stock ? '[data-stock-leg-template]' : '[data-trade-leg-template]');
       var prefix = editor.querySelector('[data-trade-ticker]').name.replace(/\[underlying\]$/, '');
-      var index = Number(editor.dataset.nextLegIndex || 0);
+      var counter = stock ? 'nextStockIndex' : 'nextLegIndex';
+      var fieldList = stock ? 'stockLegs' : 'legs';
+      var index = Number(editor.dataset[counter] || 0);
       list.querySelectorAll('[name]').forEach(function (field) {
-        var match = field.name.match(/\[legs\]\[(\d+)\]/);
+        var match = field.name.match(new RegExp('\\[' + fieldList + '\\]\\[(\\d+)\\]'));
         if (match) index = Math.max(index, Number(match[1]) + 1);
       });
-      editor.dataset.nextLegIndex = String(index + 1);
+      editor.dataset[counter] = String(index + 1);
       var fragment = template.content.cloneNode(true);
-      fragment.querySelectorAll('[data-leg-field]').forEach(function (field) {
-        field.name = prefix + '[legs][' + index + '][' + field.dataset.legField + ']';
+      fragment.querySelectorAll(stock ? '[data-stock-field]' : '[data-leg-field]').forEach(function (field) {
+        field.name = prefix + '[' + fieldList + '][' + index + '][' + (stock ? field.dataset.stockField : field.dataset.legField) + ']';
         field.disabled = false;
       });
-      var row = fragment.querySelector('.tcn-trade-leg');
+      var row = fragment.querySelector(stock ? '.tcn-stock-leg' : '.tcn-trade-leg');
       list.appendChild(fragment);
-      row.querySelector('select').focus();
+      row.querySelector('select, input').focus();
     }
+    syncEditor(editor);
     refresh(editor, true);
   });
 
   document.addEventListener('input', function (event) {
     if (!event.target.matches('[data-trade-ticker]')) return;
     var editor = event.target.closest('[data-tc-lens-trade-editor]');
-    editor.querySelector('[data-trade-symbol]').textContent = event.target.value.trim().toUpperCase() || 'No ticker';
+    syncEditor(editor);
   });
 
   document.addEventListener('change', function (event) {
+    if (event.target.matches('[data-trade-asset]')) {
+      syncEditor(event.target.closest('[data-tc-lens-trade-editor]'));
+      return;
+    }
     if (!event.target.matches('[data-leg-field="side"]')) return;
     event.target.closest('.tcn-trade-leg').dataset.side = event.target.value;
   });
+  document.querySelectorAll('[data-tc-lens-trade-editor]').forEach(syncEditor);
+  new MutationObserver(function (changes) {
+    changes.forEach(function (change) { change.addedNodes.forEach(function (node) {
+      if (node.nodeType !== 1) return;
+      if (node.matches('[data-tc-lens-trade-editor]')) syncEditor(node);
+      node.querySelectorAll('[data-tc-lens-trade-editor]').forEach(syncEditor);
+    }); });
+  }).observe(document.body, { childList: true, subtree: true });
 })();
