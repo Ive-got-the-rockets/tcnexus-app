@@ -1546,13 +1546,15 @@
   font: 500 14px/1.45 var(--font-ui);
 }
 
-.magazine-card__description p { margin: 0; }
-.magazine-card__description p + p { margin-top: .45em; }
-.magazine-card__description :is(ul, ol) {
+.magazine-card__description ::ng-deep p { margin: 0; }
+.magazine-card__description ::ng-deep p + p { margin-top: .45em; }
+::ng-deep .magazine-card__description :is(ul, ol) {
   margin: .45em 0 0;
   padding-left: 1.2em;
 }
-.magazine-card__description li + li { margin-top: .2em; }
+::ng-deep .magazine-card__description ul { list-style: disc; }
+::ng-deep .magazine-card__description ol { list-style: decimal; }
+::ng-deep .magazine-card__description li + li { margin-top: .2em; }
 
 .magazine-card__title-image {
   display: block;
