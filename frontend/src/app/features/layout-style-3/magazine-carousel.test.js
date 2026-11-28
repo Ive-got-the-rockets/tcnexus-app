@@ -35,6 +35,8 @@ assert.match(template, /magazine-card__title-image[\s\S]*?issue\.titleImage/,
   'expanded Crowd Strike artwork must render its title image above the insert');
 assert.match(template, /magazine-card__description[\s\S]*?magazine-card__view[\s\S]*?>View<\/button>/,
   'expanded Crowd Strike artwork must include its insert and View button');
+assert.match(template, /class="magazine-card__description"\s*\[innerHTML\]="issue\.cardDescription \|\| issue\.description"/,
+  'expanded Magazine cards must render the backend Description rich text so editor bullets are retained');
 assert.match(styles, /\.magazine-card\s*\{[\s\S]*?width:\s*280px;[\s\S]*?height:\s*420px;/,
   'magazine covers must retain the requested 280 by 420 dimensions');
 assert.match(styles, /\.magazine-carousel__track\s*\{[\s\S]*?gap:\s*var\(--card-gap\);/,
@@ -47,6 +49,8 @@ assert.match(styles, /\.magazine-card:hover\s+\.magazine-card__image--expanded\s
   'the supplied expanded artwork must replace the static cover on hover');
 assert.match(styles, /\.magazine-card__description\s*\{[\s\S]*?max-width:\s*350px;/,
   'the expanded Crowd Strike insert must stop at the marked 350px boundary');
+assert.match(styles, /\.magazine-card__description :is\(ul, ol\)\s*\{[\s\S]*?padding-left:/,
+  'expanded Magazine card descriptions must apply list indentation for editor bullet and numbered lists');
 assert.match(styles, /\.magazine-card__view\s*\{[^}]*?width:\s*86px;[^}]*?min-width:\s*86px;[^}]*?height:\s*40px;/,
   'the Crowd Strike View control must match the featured Play button dimensions');
 assert.match(styles, /\.magazine-card__view\s*\{[^}]*?border-radius:\s*var\(--button-radius\);/,

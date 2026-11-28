@@ -10,7 +10,7 @@ export interface MagazineAuthor {
 }
 export interface MagazineIssue {
   id: number; number: string; title: string; season: string; authors: MagazineAuthor[];
-  accent: string; route: string; description: string; content: string;
+  accent: string; route: string; description: string; cardDescription: string; content: string;
   staticImage: string; expandedImage: string; titleImage: string;
   hero: string; pageTitleImage: string; featureSliderImage: string; articles: MagazineArticle[];
 }

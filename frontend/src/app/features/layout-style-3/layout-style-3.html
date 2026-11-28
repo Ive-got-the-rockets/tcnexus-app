@@ -780,7 +780,7 @@
                 <img class="magazine-card__image magazine-card__image--expanded" [src]="issue.expandedImage" alt="">
                 <div class="magazine-card__expanded-content">
                   <img class="magazine-card__title-image" [src]="issue.titleImage" [alt]="issue.title">
-                  <p class="magazine-card__description">{{ issue.description }}</p>
+                  <div class="magazine-card__description" [innerHTML]="issue.cardDescription || issue.description"></div>
                   <button type="button" class="magazine-card__view" aria-label="View Crowd Strike" (click)="openMagazineIssue(issue, $event)">View</button>
                 </div>
               } @else {
