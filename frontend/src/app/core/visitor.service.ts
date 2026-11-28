@@ -3,12 +3,13 @@ import { Injectable, signal } from '@angular/core';
 const VISITOR_ID_KEY = 'tcnexus_visitor_id';
 const TOKEN_KEY = 'tcnexus_token';
 const EMAIL_KEY = 'tcnexus_email';
-const PROFILE_IMAGE_KEY = 'tcnexus_profile_image';
+const LOCAL_PROFILE_PREVIEW_KEY = 'tcnexus_local_profile_preview';
 
 @Injectable({ providedIn: 'root' })
 export class VisitorService {
   private readonly registered = signal<boolean>(!!localStorage.getItem(TOKEN_KEY));
   private readonly learnerId = signal<string | null>(null);
+  private readonly localProfilePreview = signal<boolean>(localStorage.getItem(LOCAL_PROFILE_PREVIEW_KEY) === '1');
   private readonly onStorage = (event: StorageEvent): void => {
     if (event.key !== TOKEN_KEY && event.key !== null) return;
     this.registered.set(!!localStorage.getItem(TOKEN_KEY));
@@ -27,7 +28,6 @@ export class VisitorService {
   }
   /** No display name to work with (registration is email-only) — the header icon uses this letter instead of an avatar. */
   private readonly email = signal<string | null>(localStorage.getItem(EMAIL_KEY));
-  private readonly profileImageUrl = signal<string | null>(localStorage.getItem(PROFILE_IMAGE_KEY));
 
   getVisitorId(): string {
     let id = localStorage.getItem(VISITOR_ID_KEY);
@@ -43,19 +43,11 @@ export class VisitorService {
   }
 
   getEmail(): string | null {
-    return this.email();
+    return this.email() ?? (this.localProfilePreview() ? 'member@tcnexus.local' : null);
   }
 
-  profileImage(): string | null {
-    return this.profileImageUrl();
-  }
-
-  setProfileImage(image: string | null): void {
-    if (image) localStorage.setItem(PROFILE_IMAGE_KEY, image);
-    else localStorage.removeItem(PROFILE_IMAGE_KEY);
-    this.profileImageUrl.set(image);
-    window.dispatchEvent(new Event('tcnexus-profile-image-changed'));
-  }
+  hasLocalProfilePreview(): boolean { return this.localProfilePreview(); }
+  enableLocalProfilePreview(): void { localStorage.setItem(LOCAL_PROFILE_PREVIEW_KEY, '1'); this.localProfilePreview.set(true); }
 
   setToken(token: string): void {
     if (this.getToken() !== token) this.setLearnerId(null);
@@ -85,7 +77,7 @@ export class VisitorService {
 
   /** Reads a signal internally, so calling this inside a computed() tracks it reactively. */
   isRegistered(): boolean {
-    return this.registered();
+    return this.registered() || this.localProfilePreview();
   }
 
   /** Uppercased first letter of the registered email, or null if not registered — drives the header's profile icon. */

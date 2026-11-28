@@ -32,6 +32,11 @@ test('places every current navigation item in the hamburger menu', () => {
   }
 });
 
+test('opens the Store item in a separate tab from mobile navigation', () => {
+  const template = readFileSync(templateUrl, 'utf8');
+  assert.match(template, /<a href="https:\/\/store\.tcnexus\.tv\/" target="_blank" rel="noopener noreferrer" \(click\)="closeMenu\(\)"\>Store<\/a>/);
+});
+
 test('keeps mobile layout styling local and touch friendly', () => {
   const styles = readFileSync(stylesUrl, 'utf8');
   const component = readFileSync(componentUrl, 'utf8');
@@ -39,14 +44,14 @@ test('keeps mobile layout styling local and touch friendly', () => {
   assert.match(component, /selector: 'app-mobile-layout-1'/);
   assert.match(component, /imports: \[RouterLink, LayoutStyle3Page\]/);
   assert.match(styles, /\.mobile-layout-1__action[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/);
-  assert.match(styles, /@media \(min-width:\s*600px\)/);
+  assert.match(styles, /min-width:\s*320px/);
 });
 
 test('fits the complete featured artwork to the phone width', () => {
   const styles = readFileSync(stylesUrl, 'utf8');
 
   assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured__background\s*\{[\s\S]*?width:\s*100vw[\s\S]*?aspect-ratio:\s*16\s*\/\s*9/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured__background img\s*\{[\s\S]*?width:\s*100%[\s\S]*?height:\s*100%[\s\S]*?object-fit:\s*contain\s*!important/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured__swipe-track img\s*\{[\s\S]*?flex:\s*0\s+0\s+33\.333333%[\s\S]*?height:\s*100%[\s\S]*?object-fit:\s*contain\s*!important/);
 });
 
 test('uses the supplied Top Gun artwork only through the mobile featured override', () => {
@@ -171,17 +176,16 @@ test('centers featured pagination horizontally below the mobile hero', () => {
   const styles = readFileSync(stylesUrl, 'utf8');
 
   assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination\s*\{[^}]*top:\s*calc\(\(100vw \* 9 \/ 16\) \+ 8px\);[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__track\s*\{[^}]*position:\s*relative;[^}]*display:\s*flex;[^}]*flex-direction:\s*row;/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item\s*\{[^}]*position:\s*relative;[^}]*transform:\s*none\s*!important;/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__track\s*\{[^}]*position:\s*relative;[^}]*display:\s*block;/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item\s*\{[^}]*position:\s*absolute;[^}]*transform:\s*translate\(calc\(-50% \+ var\(--featured-offset/);
 });
 
-test('uses a moving hexagon active state for mobile featured pagination', () => {
+test('uses an animated pill active state for mobile featured pagination', () => {
   const styles = readFileSync(stylesUrl, 'utf8');
 
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item\s*\{[\s\S]*?width:\s*6px;[\s\S]*?height:\s*6px;/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item::before\s*\{[\s\S]*?background:\s*#8b8b8b[\s\S]*?border-radius:\s*50%;/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item--active::before\s*\{[\s\S]*?clip-path:\s*polygon\(/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item--active::after\s*\{[\s\S]*?background:\s*#0c0d0d[\s\S]*?clip-path:\s*polygon\(/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item\s*\{[\s\S]*?width:\s*22px;[\s\S]*?height:\s*22px;/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item::before\s*\{[\s\S]*?background:\s*#929292[\s\S]*?border-radius:\s*50%;/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item--active::before\s*\{[\s\S]*?width:\s*16\.8px;[\s\S]*?border-radius:\s*999px;/);
 });
 
 test('supports horizontal touch swipes between featured slides', () => {
@@ -193,14 +197,14 @@ test('supports horizontal touch swipes between featured slides', () => {
   assert.match(component, /protected onFeaturedTouchStart\(event: TouchEvent\)/);
   assert.match(component, /protected onFeaturedTouchEnd\(event: TouchEvent\)/);
   assert.match(component, /protected onFeaturedTouchMove\(event: TouchEvent\)/);
-  assert.match(component, /featuredSwipeOffset\.set\(deltaX\)/);
-  assert.match(component, /const direction = deltaX < 0 \? 1 : -1/);
+  assert.match(component, /featuredSwipeOffset\.set\(Math\.max\(-maxOffset, Math\.min\(maxOffset, deltaX\)\)\)/);
+  assert.match(component, /const direction = crossedSlide \|\| flicked \? \(deltaX < 0 \? 1 : -1\) : 0/);
   assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured__background\s*\{[\s\S]*?touch-action:\s*pan-y;/);
   assert.match(styles, /--featured-drag-offset/);
-  assert.match(template, /style-featured__swipe-image--previous/);
-  assert.match(template, /style-featured__swipe-image--next/);
-  assert.match(styles, /style-featured__swipe-image--next[\s\S]*?translateX\(calc\(100%/);
-  assert.match(styles, /style-featured__swipe-image--previous[\s\S]*?translateX\(calc\(-100%/);
+  assert.match(template, /class="style-featured__swipe-track"/);
+  assert.match(template, /featuredAdjacent\(-1\); as previous/);
+  assert.match(template, /featuredAdjacent\(1\); as next/);
+  assert.match(styles, /\.style-featured__swipe-track[\s\S]*?transform:\s*translate3d\(calc\(-33\.333333% \+ var\(--featured-drag-offset/);
 });
 
 test('animates featured slides with a directional horizontal transition', () => {
@@ -212,23 +216,23 @@ test('animates featured slides with a directional horizontal transition', () => 
   assert.match(template, /\[class\.style-page--featured-previous\]="featuredSlideMotion\(\) === 'previous'"/);
   assert.match(component, /protected readonly featuredSlideMotion = signal<.*>\(null\)/);
   assert.match(component, /this\.featuredSlideMotion\.set\(direction > 0 \? 'next' : 'previous'\)/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-page--featured-next\s+\.style-featured__background img[\s\S]*?animation:/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-page--featured-previous\s+\.style-featured__background img[\s\S]*?animation:/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-page--featured-next\s+\.style-featured__title-image[\s\S]*?animation:/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-page--featured-previous\s+\.style-featured__title-image[\s\S]*?animation:/);
 });
 
 test('animates the active pagination marker', () => {
   const styles = readFileSync(stylesUrl, 'utf8');
 
-  assert.match(styles, /@keyframes mobile-pagination-activate/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item--active::before\s*\{[\s\S]*?animation:\s*mobile-pagination-activate/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item::before\s*\{[\s\S]*?transition:\s*opacity/);
+  assert.match(styles, /@keyframes mobile-pagination-melt-from-right/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-page--featured-next\s+\.style-featured-pagination::after[\s\S]*?animation:\s*mobile-pagination-melt-from-right/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item::before\s*\{[\s\S]*?transition:\s*width/);
 });
 
-test('uses a left-anchored gray pagination sequence on mobile', () => {
+test('uses centered animated pagination offsets on mobile', () => {
   const component = readFileSync(childComponentUrl, 'utf8');
   const styles = readFileSync(stylesUrl, 'utf8');
 
-  assert.match(component, /if \(this\.stackFeaturedLevelBadges\(\)\)[\s\S]*?Array\.from\(\{ length: visibleCount/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item\s*\{[\s\S]*?width:\s*6px;[\s\S]*?height:\s*6px;/);
-  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item::before\s*\{[\s\S]*?background:\s*#8b8b8b;/);
+  assert.match(component, /featuredPaginationOffset\(distance: number\)/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination\s*\{[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);/);
+  assert.match(styles, /\.mobile-layout-1__content\s+::ng-deep\s+\.style-featured-pagination__item::before\s*\{[\s\S]*?background:\s*#929292;/);
 });

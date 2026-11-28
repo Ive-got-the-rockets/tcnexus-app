@@ -9,8 +9,8 @@ const restApi = fs.readFileSync(path.join(root, '../wordpress-plugin/tcnexus-lms
 
 assert.match(mockServer, /landing_background: course\.landing_background \?\? null/,
   'detail responses must preserve a carousel item\'s landing background');
-assert.match(mockServer, /detail\.content_type === 'tc_show'/,
-  'only local Show details may replace the matching preview fixture');
+assert.match(mockServer, /const course = \[\.\.\.courses, \.\.\.shows\]\.find/,
+  'local detail responses must resolve both course and Show catalog items');
 assert.match(detailPage, /course\.image \?\? course\.landing_background \?\? course\.thumbnail/,
   'single pages must use the landing background when a course image is absent');
 assert.match(restApi, /'content_type'\s*=>\s*\$course->post_type/,

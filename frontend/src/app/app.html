@@ -14,9 +14,11 @@
       >Home</a>
       <a class="site-header__nav-link" routerLink="/trading-courses" routerLinkActive="site-header__nav-link--active" [routerLinkActiveOptions]="{ exact: true }" [class.site-header__nav-link--active]="activeNav() === 'trading'">Trading Courses</a>
       <a class="site-header__nav-link" routerLink="/platform-courses" routerLinkActive="site-header__nav-link--active" [routerLinkActiveOptions]="{ exact: true }" [class.site-header__nav-link--active]="activeNav() === 'platform'">Platform Courses</a>
+      <a class="site-header__nav-link" routerLink="/magazine" routerLinkActive="site-header__nav-link--active">Magazine</a>
       <a class="site-header__nav-link" routerLink="/shows" routerLinkActive="site-header__nav-link--active" [routerLinkActiveOptions]="{ exact: true }" [class.site-header__nav-link--active]="activeNav() === 'shows'">Shows</a>
       <a class="site-header__nav-link site-header__nav-link--live" routerLink="/live" routerLinkActive="site-header__nav-link--active" [routerLinkActiveOptions]="{ exact: true }" [class.site-header__nav-link--active]="activeNav() === 'live'">Live<span class="site-header__live-indicator" aria-hidden="true"></span></a>
-      <span class="site-header__nav-label">Store</span>
+      <a class="site-header__nav-link" href="https://store.tcnexus.tv/" target="_blank" rel="noopener noreferrer">Store</a>
+      <button type="button" class="site-header__nav-button" (click)="openPricing()">Pricing</button>
     </nav>
 
     <div class="site-header__actions">
@@ -28,20 +30,22 @@
           </svg>
         </button>
       </div>
-      <div class="site-header__profile">
-        <button type="button" class="site-header__icon" aria-label="Profile" aria-haspopup="menu">
-          <img class="site-header__profile-image" [src]="visitor.profileImage() || profilePlaceholderUrl(0)" alt="Profile" />
-        </button>
-        <div class="site-header__menu" role="menu">
-          @if (visitor.isRegistered()) {
-            <button type="button" class="site-header__menu-item" role="menuitem" (click)="editProfile()">Edit Profile</button>
-            <button type="button" class="site-header__menu-item" role="menuitem" (click)="logout()">Logout</button>
-          } @else {
-            <button type="button" class="site-header__menu-item" role="menuitem" (click)="openCreateProfile()">Create Profile</button>
-            <button type="button" class="site-header__menu-item" role="menuitem" (click)="openLogin()">Log In</button>
-          }
+      @if (visitor.isRegistered()) {
+        <div class="site-header__profile">
+          <button type="button" class="site-header__icon" aria-label="Profile" aria-haspopup="menu">
+            <img class="site-header__profile-image" [src]="headerProfileImage()" alt="" />
+          </button>
+          <div class="site-header__menu" role="menu">
+            <a class="site-header__menu-item" role="menuitem" routerLink="/profile"><span>Edit Profile</span></a>
+            <button type="button" class="site-header__menu-item site-header__menu-item--logout" role="menuitem" (click)="logout()"><span>Logout</span></button>
+          </div>
         </div>
-      </div>
+      } @else {
+        <div class="site-header__guest-actions">
+          <button type="button" class="site-header__guest-action site-header__guest-action--join" (click)="openCreateProfile()">Join</button>
+          <button type="button" class="site-header__guest-action" (click)="openLogin()">Log In</button>
+        </div>
+      }
     </div>
   </header>
 }
@@ -84,7 +88,9 @@
   </div>
 }
 
-<router-outlet />
+<main class="app-content">
+  <router-outlet />
+</main>
 
 @if (!chromeHidden() && !coverLayout()) {
   <footer class="site-footer">

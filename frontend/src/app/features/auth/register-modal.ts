@@ -1,13 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { normalizePopupEditor, PopupEditorSettings } from '../../core/popup-editor-settings';
 
 import { AccessService } from '../../core/access.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { VisitorService } from '../../core/visitor.service';
 import { TradeCheetahAuthService } from '../../core/tradecheetah-auth';
-import { annualPrice, DEFAULT_REGISTRATION_SETTINGS } from '../../core/registration-settings';
-import { RegistrationSettings } from '../../core/models';
+import { DEFAULT_REGISTRATION_SETTINGS, periodPrice } from '../../core/registration-settings';
+import { MembershipPeriodMonths, MembershipTierSettings, RegistrationSettings } from '../../core/models';
 
 type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -17,8 +18,6 @@ type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error';
   styleUrl: './register-modal.scss'
 })
 export class RegisterModal {
-  // Temporary frontend test mode, including the live site, until backend integration.
-  protected readonly animationTestMode = true;
   protected readonly previewEpisodes = (() => {
     const count = isDevMode() ? Number(new URLSearchParams(window.location.search).get('episodes') ?? 15) : 15;
     return Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 15;
@@ -27,6 +26,7 @@ export class RegisterModal {
   protected readonly visitor = inject(VisitorService);
   protected readonly tradeCheetahAuth = inject(TradeCheetahAuthService);
   private readonly accessService = inject(AccessService);
+  private readonly router = inject(Router);
 
   protected readonly settings = signal<RegistrationSettings>(DEFAULT_REGISTRATION_SETTINGS);
   protected readonly editor = computed(() => normalizePopupEditor(this.settings().editor));
@@ -59,9 +59,10 @@ export class RegisterModal {
   protected readonly status = signal<SubmitStatus>('idle');
   protected readonly membershipRevealed = signal(false);
   protected readonly oneMoreThing = signal(false);
-  private previewTimers: ReturnType<typeof setTimeout>[] = [];
+  private membershipTimers: ReturnType<typeof setTimeout>[] = [];
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly annualBilling = signal(false);
+  protected readonly billingPeriodMonths = signal<MembershipPeriodMonths>(1);
   protected readonly priceVersion = signal(0);
   private successCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -69,12 +70,12 @@ export class RegisterModal {
   private readonly passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.clearPreviewTimers());
+    inject(DestroyRef).onDestroy(() => this.clearMembershipTimers());
     this.accessService.registrationSettings$.subscribe((settings) => this.settings.set(settings));
   }
 
   protected close(): void {
-    this.clearPreviewTimers();
+    this.clearMembershipTimers();
     this.oneMoreThing.set(false);
     if (this.successCloseTimer) {
       clearTimeout(this.successCloseTimer);
@@ -83,6 +84,7 @@ export class RegisterModal {
     this.authModal.close();
     this.membershipRevealed.set(false);
     this.annualBilling.set(false);
+    this.billingPeriodMonths.set(1);
     this.priceVersion.update((version) => version + 1);
     // Reset so reopening later starts fresh instead of showing stale success/error state.
     this.status.set('idle');
@@ -101,21 +103,57 @@ export class RegisterModal {
   }
 
   protected setBilling(annual: boolean): void {
-    if (this.annualBilling() === annual) return;
+    if (this.annualBilling() === annual && this.billingPeriodMonths() === (annual ? 12 : 1)) return;
     this.annualBilling.set(annual);
+    this.billingPeriodMonths.set(annual ? 12 : 1);
+    this.priceVersion.update((version) => version + 1);
+  }
+
+  protected setBillingPeriod(months: MembershipPeriodMonths): void {
+    if (months === 1 || months === 12) {
+      this.setBilling(months === 12);
+      return;
+    }
+    const periodMonths = months;
+    if (!this.annualBilling() && this.billingPeriodMonths() === periodMonths) return;
+    this.annualBilling.set(false);
+    this.billingPeriodMonths.set(periodMonths);
     this.priceVersion.update((version) => version + 1);
   }
 
   protected tierPrice(monthly: number): number {
-    return this.annualBilling() ? annualPrice(monthly, this.settings().pricing.save_percent) : monthly;
+    const period = this.billingPeriodMonths();
+    return periodPrice(monthly, period, period === 1 ? 0 : this.settings().pricing.period_discounts[period]);
   }
 
-  protected yearlyTotal(monthly: number): number {
-    return this.tierPrice(monthly) * 12;
+  protected billingIntervalLabel(): string {
+    const period = this.billingPeriodMonths();
+    return period === 1 ? 'month' : `${period} months`;
+  }
+
+  protected selectedPeriodDiscount(): number {
+    const period = this.billingPeriodMonths();
+    return period === 1 ? 0 : this.settings().pricing.period_discounts[period];
+  }
+
+  protected monthlyYearTotal(monthly: number): number {
+    return Math.max(0, monthly) * 12;
+  }
+
+  protected annualYearTotal(monthly: number): number {
+    return periodPrice(monthly, 12, this.settings().pricing.save_percent);
   }
 
   protected priceDigits(monthly: number): string[] {
     return Array.from(String(this.tierPrice(monthly)));
+  }
+
+  protected openCheckout(tier: MembershipTierSettings): void {
+    const billing = String(this.billingPeriodMonths());
+    this.close();
+    void this.router.navigate(['/checkout'], {
+      queryParams: { plan: tier.name.toLowerCase(), billing },
+    });
   }
 
   protected submit(event: Event): void {
@@ -141,19 +179,29 @@ export class RegisterModal {
   protected revealMembership(event: Event): void {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
-    if (!this.animationTestMode && !form.reportValidity()) return;
+    if (!form.reportValidity()) return;
     if (this.status() === 'submitting' || this.status() === 'success') return;
-    // Simulate creation for the frontend prototype; no registration request is sent.
+    const email = this.emailInput()?.nativeElement.value.trim();
+    if (!email) return;
     this.status.set('submitting');
-    const { creatingMs, successMs, transitionMs } = this.editor();
-    this.previewTimers.push(setTimeout(() => this.status.set('success'), creatingMs));
-    this.previewTimers.push(setTimeout(() => this.oneMoreThing.set(true), creatingMs + successMs));
-    this.previewTimers.push(setTimeout(() => this.membershipRevealed.set(true), creatingMs + successMs + transitionMs));
+    this.errorMessage.set(null);
+    this.accessService.register(email).subscribe({
+      next: () => {
+        this.status.set('success');
+        const { successMs, transitionMs } = this.editor();
+        this.membershipTimers.push(setTimeout(() => this.oneMoreThing.set(true), successMs));
+        this.membershipTimers.push(setTimeout(() => this.membershipRevealed.set(true), successMs + transitionMs));
+      },
+      error: (err: HttpErrorResponse) => {
+        this.status.set('error');
+        this.errorMessage.set(err.status === 409 ? 'This email is already registered. Use Log In instead.' : 'Something went wrong — try again.');
+      }
+    });
   }
 
-  private clearPreviewTimers(): void {
-    this.previewTimers.forEach(clearTimeout);
-    this.previewTimers = [];
+  private clearMembershipTimers(): void {
+    this.membershipTimers.forEach(clearTimeout);
+    this.membershipTimers = [];
   }
 
   protected submitLogin(event: Event): void {

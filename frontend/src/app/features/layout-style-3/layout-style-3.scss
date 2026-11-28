@@ -2,7 +2,7 @@
   display: block;
   min-height: calc(100vh - 140px);
   --card-gap: 24px;
-  --card-radius: 9.5px;
+  --card-radius: 11px;
   --page-gutter: clamp(22px, 4vw, 42px);
   --nav-w: 45px;
   --cards-per-page: 2;
@@ -12,7 +12,11 @@
   --muted: #a6aaa0;
   --signal: #c4ff3f;
   --line: rgba(242, 240, 232, 0.14);
-  --carousel-headroom: 150px;
+  --carousel-headroom: 170px;
+  /* This is internal track space, cancelled from document flow below. It
+     prevents the horizontal scroller from clipping the expanded card's
+     final 20px bottom inset. */
+  --carousel-expanded-space: 335px;
   --hero-content-top: 150px;
   background: #090a09;
 }
@@ -20,11 +24,45 @@
 .live-schedule {
   margin: calc(2.5rem - 180px) 0 4rem;
   color: var(--paper);
+  --schedule-label-width: 92px;
+  --schedule-column-width: 250px;
 }
 
 .live-schedule > .style-row__title {
   position: static;
-  margin: 0 0 1rem;
+  position: relative;
+  top: auto;
+  left: auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 15px;
+  margin: 0;
+  padding-inline: clamp(1.5rem, 4vw, 4.5rem);
+  padding-bottom: 20px;
+  text-align: center;
+  transform: translateY(-20px);
+
+  &::before {
+    grid-column: 1;
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(90deg, transparent, rgb(242 240 232 / 72%));
+    content: '';
+  }
+
+  > span { grid-column: 2; }
+
+  &::after {
+    display: block;
+    grid-column: 3;
+    width: 100%;
+    height: 1px;
+    margin: 0;
+    background: linear-gradient(90deg, rgb(242 240 232 / 72%), transparent);
+    content: '';
+  }
 }
 
 .live-schedule-event-popup { position: fixed; z-index: 1000; width: 300px; max-height: calc(100vh - 2rem); box-sizing: border-box; transform: none; padding: 1.35rem 1.35rem 20px; overflow-y: auto; color: #d7dfdd; background: #11191e; border: 1px solid rgba(242,240,232,.4); border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.62); pointer-events: auto; animation: live-schedule-popup-in .22s ease-in-out both; }
@@ -45,6 +83,8 @@
 .live-schedule-event-popup .calendar-event-popup__person span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-schedule-event-popup .calendar-event-popup__description { margin: 0; padding: 0 0 20px; color: #a8b7b5; font: .82rem/1.55 'DM Sans', sans-serif; }
 
+.live-schedule__frame { position: relative; }
+
 .live-schedule__viewport {
   position: relative;
   overflow-x: auto;
@@ -60,8 +100,8 @@
 
 .live-schedule__grid {
   display: grid;
-  min-width: 4492px;
-  grid-template-columns: 92px repeat(48, 92px);
+  min-width: calc(var(--schedule-label-width) + 12000px);
+  grid-template-columns: var(--schedule-label-width) repeat(48, var(--schedule-column-width));
 }
 
 .live-schedule__corner, .live-schedule__time, .live-schedule__day, .live-schedule__track {
@@ -81,7 +121,7 @@
 .live-schedule__day--today i { color: var(--paper-dim); }
 .live-schedule__track { position: relative; grid-column: 2 / -1; min-height: 86px; background: linear-gradient(90deg, rgba(82,169,160,.06), transparent 65%); }
 .live-schedule__event { position: absolute; top: 6px; height: 74px; overflow: hidden; padding: 12px 20px; border: 1px solid rgba(82,169,160,.7); border-left: 5px solid #52a9a0; border-radius: 7px; background: #151719; color: var(--paper); cursor: pointer; text-align: left; box-shadow: inset 0 0 18px rgba(255,255,255,.025); }
-.live-schedule__event:not(.live-schedule__event--red) { background-color: #151719; background-image: none !important; }
+.live-schedule__event:not(.live-schedule__event--red) { background-color: #151719; background-image: radial-gradient(circle at 100% 100%, rgba(82,169,160,.9) 0%, rgba(82,169,160,0) 78%) !important; background-blend-mode: soft-light; }
 .live-schedule__event::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 5px; background: #52a9a0; }
 .live-schedule__event--red { border-color: rgba(139,30,63,.7); border-left-color: #8b1e3f; background-color: #151719; background-image: radial-gradient(circle at 100% 100%, rgba(139,30,63,1) 0%, rgba(139,30,63,0) 78%) !important; background-blend-mode: soft-light; }
 .live-schedule__event--red:hover { background-image: radial-gradient(circle at 100% 100%, rgba(139,30,63,1) 0%, rgba(139,30,63,0) 78%) !important; background-blend-mode: soft-light; color: var(--paper); }
@@ -93,9 +133,9 @@
 .live-schedule__event > span { margin-top: 8px; color: var(--paper-dim); font: 20px/1 'Barlow', sans-serif; }
 .live-schedule__live-badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; background: #d93a3a; color: #fff; font: 600 13px/1 'Barlow', sans-serif; font-style: normal; letter-spacing: .04em; }
 .live-schedule__live-badge span { width: 6px; height: 6px; margin: 0; border-radius: 50%; background: #fff; }
-.live-schedule__event:not(.live-schedule__event--red):hover { border-color: #fff; background-image: none !important; color: var(--paper); }
-.live-schedule__now { position: absolute; top: 0; bottom: 0; width: 1px; pointer-events: none; background: rgba(255,59,48,.8); box-shadow: 0 0 8px rgba(255,59,48,.35); }
-.live-schedule__now span { position: absolute; top: 0; left: -4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; }
+.live-schedule__event:not(.live-schedule__event--red):hover { border-color: #fff; background-image: radial-gradient(circle at 100% 100%, rgba(82,169,160,.9) 0%, rgba(82,169,160,0) 78%) !important; background-blend-mode: soft-light; color: var(--paper); }
+.live-schedule__now { position: absolute; z-index: 5; top: 0; bottom: 0; left: 50%; width: 1px; pointer-events: none; background: #ff3b30; box-shadow: 0 0 20px rgba(255,59,48,.78), 0 0 6px rgba(255,59,48,.95); }
+.live-schedule__now span { position: absolute; top: 0; left: -4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 14px rgba(255,59,48,.95), 0 0 4px #ff3b30; }
 
 @media (max-width: 700px) {
   .live-schedule { margin-inline: 1rem; }
@@ -128,6 +168,46 @@
   padding: var(--hero-content-top) var(--page-gutter) 0;
   color: var(--paper);
   font-family: Arial, sans-serif;
+}
+
+.style-page--loading > :not(.style-page__loading) {
+  visibility: hidden;
+}
+
+.style-page__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #090a09;
+  color: var(--paper);
+  font: 400 18px 'Barlow', sans-serif;
+}
+
+.style-page__loading-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.style-page__loading-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #00cce6;
+  animation: style-page-loading-dot 780ms ease-in-out infinite;
+}
+
+.style-page__loading-dots i:nth-child(2) { animation-delay: 130ms; }
+.style-page__loading-dots i:nth-child(3) { animation-delay: 260ms; }
+
+@keyframes style-page-loading-dot {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
 }
 
 .style-page::before {
@@ -1066,20 +1146,17 @@
 .style-row {
   position: relative;
   margin-right: calc(-1 * clamp(22px, 4vw, 42px));
-  padding: 0 0 150px;
+  /* Expanded card controls use the track's reserved buffer. Keeping rows
+     padding-free leaves a consistent 80px visual gap between carousels. */
+  padding: 0 0 0;
 }
 
 .style-row--platform {
-  margin-top: -350px;
-  padding-bottom: 60px;
-  z-index: 2;
+  margin-top: 0;
+  z-index: 1;
   pointer-events: none;
   border: 0 !important;
   outline: 0 !important;
-}
-
-.style-row--platform .style-carousel__track {
-  padding-bottom: 240px;
 }
 
 .style-row--platform .style-card,
@@ -1097,7 +1174,7 @@
 }
 
 .style-row--trading {
-  margin-top: -350px;
+  margin-top: 0;
   z-index: 3;
 }
 
@@ -1105,6 +1182,36 @@
    rows above it. The Trading Courses landing page has no rows above it, so
    keep this row in normal flow to preserve the home-page hero spacing. */
 .style-page--trading-only .style-row--trading {
+  margin-top: 0;
+}
+
+.style-row--past-live {
+  margin-top: 0;
+  z-index: 2;
+}
+
+.style-row--past-live--last {
+  /* The final carousel must reserve its expansion stage. Otherwise the
+     invisible track buffer extends beyond the footer and reads as a tall
+     empty footer at the bottom of the page. */
+  padding-bottom: var(--carousel-expanded-space);
+}
+
+/* Every route ends with a carousel. Keep that final row's expansion buffer
+   in normal layout so its cards may still open fully, but never overflow below
+   the site's fixed 68px footer. */
+.style-page--trading-only .style-row--trading,
+.style-page--platform-only .style-row--platform,
+.style-page--shows-only .style-row--shows,
+.style-page--live-only .style-row--past-live,
+.style-page:not(.style-page--trading-only):not(.style-page--platform-only):not(.style-page--shows-only):not(.style-page--live-only) .style-row--platform:not(:has(+ .style-row--magazine)) {
+  padding-bottom: var(--carousel-expanded-space);
+}
+
+/* The Past Live Shows row is inserted before Platform Courses on the landing
+   page. Keep the existing Platform overlap only when that intervening row is
+   absent, otherwise its cards render on top of the past-show cards. */
+.style-row--past-live + .style-row--platform {
   margin-top: 0;
 }
 
@@ -1126,28 +1233,61 @@
 .style-row--shows {
   z-index: 10;
   pointer-events: none;
-  /* Match the established 100px visual gap used by the rows below. The Live
-     track carries its expanded-card headroom, so Shows needs this overlap to
-     begin at the same rhythm rather than leaving a larger blank band. */
-  margin-top: -260px;
+  margin-top: 0;
 }
 
 .style-row--live .style-card--live { border-color: rgba(199, 255, 92, .24); }
 .style-row--live .style-card--live:hover { border-color: var(--signal); }
 .style-card__meta-badge--live { color: var(--signal); }
+.style-card__live-now {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 2;
+  color: #ff3b30;
+  font: 600 16px/1 'Barlow', sans-serif;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .88);
+}
 .style-row--live {
   z-index: 12;
   pointer-events: none;
-  padding-bottom: 60px;
+  margin-top: clamp(2rem, 4vw, 4rem);
 }
 .style-row--live .style-carousel__track {
-  padding-bottom: calc(var(--carousel-headroom) + 170px);
-  margin-bottom: -170px;
   pointer-events: none;
 }
 .style-row--live .style-card { pointer-events: auto; }
+.style-live-empty-slide {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% + (2 * var(--page-gutter)));
+  aspect-ratio: 8 / 3;
+  margin: calc(-1 * var(--hero-content-top)) calc(-1 * var(--page-gutter)) 0;
+  background: var(--ink);
+  color: var(--paper-dim);
+  text-align: center;
+}
+.style-live-empty-slide p {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 35px;
+  font-weight: 600;
+}
+.style-live-empty-slide + .style-row--past-live {
+  margin-top: 80px;
+}
 .style-page--live-only > .style-row--trading,
 .style-page--live-only > .style-row--platform { display: none; }
+
+/* On the Live route the schedule follows the Live This Week carousel. Keep
+   the same deliberate 80px rhythm used between carousel sections. */
+.style-page--live-only > .style-row--live + .live-schedule {
+  margin: 80px 0 4rem;
+}
 
 .style-row--shows .style-carousel {
   z-index: 11;
@@ -1167,12 +1307,7 @@
   z-index: 100;
 }
 
-/* The horizontal track computes vertical overflow to auto, which would clip
-   the expanded details panel. Reserve that space inside the track and cancel
-   it from the row flow so the Trading Courses row stays in place. */
 .style-row--shows .style-carousel__track {
-  padding-bottom: calc(var(--carousel-headroom) + 170px);
-  margin-bottom: -170px;
   pointer-events: none;
 }
 
@@ -1188,13 +1323,6 @@
 .style-row--trading .style-carousel__arrow,
 .style-row--trading .style-carousel__page {
   pointer-events: auto;
-}
-
-/* Keep expanded Trading Course details visible above the Platform row without
-   adding that reserved space to the layout flow. */
-.style-row--trading .style-carousel__track {
-  padding-bottom: calc(var(--carousel-headroom) + 170px);
-  margin-bottom: -170px;
 }
 
 .style-featured__trailer {
@@ -1302,6 +1430,168 @@
 .style-row--platform .style-carousel {
   margin-top: 0;
 }
+
+.style-row--magazine {
+  /* The carousel title sits inside its track headroom. Offset that internal
+     title position so the rendered title, not the invisible track, begins
+     80px below the preceding carousel. */
+  --magazine-heading-offset: calc(var(--carousel-headroom) - 41px);
+  margin-top: calc(80px - var(--magazine-heading-offset));
+  padding-bottom: 48px;
+  scroll-margin-top: 100px;
+}
+
+.style-page--magazine-only > .style-featured-pagination:not(.magazine-featured__pagination),
+.style-page--magazine-only > .style-featured__background:not(.magazine-featured__background),
+.style-page--magazine-only > .style-featured:not(.magazine-featured),
+.style-page--magazine-only .style-row:not(.style-row--magazine) {
+  display: none;
+}
+
+.style-page--magazine-only .style-row--magazine {
+  margin-top: calc(80px - var(--magazine-heading-offset));
+}
+
+
+.magazine-carousel {
+  position: relative;
+  margin-top: 0;
+}
+
+.magazine-carousel__viewport {
+  overflow: hidden;
+}
+
+.magazine-carousel__track {
+  display: flex;
+  gap: var(--card-gap);
+  overflow-x: auto;
+  padding: var(--carousel-headroom) 2px 10px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.magazine-carousel__track::-webkit-scrollbar {
+  display: none;
+}
+
+.magazine-card {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 280px;
+  height: 420px;
+  overflow: hidden;
+  padding: 20px 18px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: var(--card-radius);
+  background: linear-gradient(145deg, #232d25, #101512 68%);
+  color: #f4f2e8;
+  box-shadow: 0 12px 25px rgba(0, 0, 0, .28);
+  scroll-snap-align: start;
+  transform-origin: left center;
+  transition: width .25s ease, box-shadow .25s ease;
+}
+
+/* Width, rather than transform, lets the following flex cards move right
+   with the expanding issue while its left edge stays anchored in place. */
+.magazine-card:hover {
+  z-index: 1;
+  width: 730px;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .42);
+}
+
+.magazine-card__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity .2s ease;
+}
+
+.magazine-card__image--expanded,
+.magazine-card__expanded-content {
+  opacity: 0;
+}
+
+.magazine-card:hover .magazine-card__image--static { opacity: 0; }
+.magazine-card:hover .magazine-card__image--expanded { opacity: 1; }
+
+.magazine-card__expanded-content {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: 142px;
+  padding: 30px 28px 24px;
+  color: #fff;
+  background: linear-gradient(0deg, rgba(0, 0, 0, .92), rgba(0, 0, 0, .58) 70%, transparent);
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.magazine-card:hover .magazine-card__expanded-content {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.magazine-card__description {
+  max-width: 350px;
+  margin: 0;
+  font: 500 14px/1.45 var(--font-ui);
+}
+
+.magazine-card__title-image {
+  display: block;
+  width: min(100%, 500px);
+  max-height: 56px;
+  margin: 0 0 12px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.magazine-card__view {
+  margin-top: 13px;
+  width: 86px;
+  min-width: 86px;
+  height: 40px;
+  padding: 0;
+  font: 700 13px/1 var(--font-mono);
+  letter-spacing: .1em;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+
+.magazine-card::before {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(118deg, transparent 0 21px, rgba(255, 255, 255, .055) 22px 23px, transparent 24px 52px);
+  content: '';
+  pointer-events: none;
+}
+
+.magazine-card__brand,
+.magazine-card__issue,
+.magazine-card__season,
+.magazine-card h3,
+.magazine-card__mark,
+.magazine-card__rule { position: relative; z-index: 1; }
+.magazine-card__brand { margin: 0; font: 700 10px/1 var(--font-mono); letter-spacing: .2em; }
+.magazine-card__issue { margin: 48px 0 0; color: var(--magazine-accent); font: 700 12px/1 var(--font-mono); letter-spacing: .14em; }
+.magazine-card__rule { width: 48px; height: 3px; margin-top: 12px; background: var(--magazine-accent); }
+.magazine-card h3 { max-width: 160px; margin: 14px 0 0; font: 600 30px/.92 var(--font-ui); letter-spacing: -.045em; }
+.magazine-card__season { position: absolute; right: 18px; bottom: 18px; left: 18px; margin: 0; font: 600 9px/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.magazine-card__mark { position: absolute; right: -11px; bottom: -41px; color: var(--magazine-accent); font: 700 156px/.8 var(--font-ui); opacity: .16; }
+.magazine-card--lime { --magazine-accent: #c7ff5c; background: linear-gradient(145deg, #25301a, #0d110a 72%); }
+.magazine-card--orange { --magazine-accent: #ff9e4a; background: linear-gradient(145deg, #3a2114, #120e0a 72%); }
+.magazine-card--blue { --magazine-accent: #80d7ff; background: linear-gradient(145deg, #142f3b, #090f14 72%); }
+.magazine-card--violet { --magazine-accent: #d2a7ff; background: linear-gradient(145deg, #2b1d3a, #100b16 72%); }
+.magazine-card--with-artwork::before { display: none; }
 
 .style-row__title {
   position: absolute;
@@ -1547,7 +1837,12 @@
   gap: var(--card-gap);
   overflow-x: auto;
   overflow-y: visible;
-  padding: var(--carousel-headroom) 0;
+  padding: var(--carousel-headroom) 0 0;
+  /* A horizontal scroll container clips vertical overflow in browsers. Keep
+     a constant internal stage for expanded card details, then cancel that
+     space from layout so opening a card never moves the next carousel. */
+  padding-bottom: var(--carousel-expanded-space);
+  margin-bottom: calc(-1 * var(--carousel-expanded-space));
   padding-inline-start: 0;
   /* Keep one card-period available after the final course so the last slide
      can still align its incoming edge with the navigation boundary instead
@@ -1620,7 +1915,7 @@
 
   &:has(.style-card__art:hover, .style-card__details:hover) {
     z-index: 10;
-    transform: translateY(-30px) scale(1.44);
+    transform: translateY(-8px) scale(1.3);
     background: #0C0D0D;
     transition-delay: 0.125s;
   }
@@ -1658,6 +1953,53 @@
   }
 }
 
+.style-card__countdown {
+  position: relative;
+  order: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: 100%;
+  margin: 23px 0 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+.style-featured__countdown--card {
+  gap: 5px;
+
+  .style-featured__countdown-unit strong {
+    font-size: 11.11px;
+    letter-spacing: 0;
+  }
+
+  .style-featured__countdown-separator {
+    padding-top: 0;
+    font-size: 11.11px;
+    line-height: 1.15;
+  }
+}
+
+@media (max-width: 800px) {
+  .style-featured__countdown--card {
+    .style-featured__countdown-unit strong,
+    .style-featured__countdown-separator {
+      font-size: 13.8px;
+    }
+  }
+}
+
+.style-card__countdown .style-featured__countdown--live {
+  font-size: 0.72rem;
+}
+
 .style-card__details {
   position: absolute;
   top: 100%;
@@ -1674,15 +2016,17 @@
   opacity: 0;
   text-shadow: 0 1px 2px #000;
   border-radius: 0 0 var(--card-radius) var(--card-radius);
-  transition: max-height 0.5s ease, opacity 0.5s ease, padding 0.5s ease;
+  transition: opacity 0.2s ease, padding 0.2s ease;
   cursor: default;
 }
 
 .style-card:has(.style-card__art:hover, .style-card__details:hover) .style-card__details {
   z-index: 20;
-  max-height: 475px;
+  max-height: none;
   overflow: visible;
-  padding: 11px 11px 31px;
+  /* Own the final inset here rather than on the paragraph, so both a short
+     description and an inline Read More action finish 20px above the edge. */
+  padding: 11px 11px 20px;
   opacity: 1;
   border-radius: 0 0 var(--card-radius) var(--card-radius);
   transition-delay: 0.125s;
@@ -1697,7 +2041,7 @@
 }
 
 .style-card:has(.style-card__art:hover, .style-card__details:hover) .style-card__meta {
-  transform: scale(0.694);
+  transform: scale(0.7634);
   margin-bottom: 0;
 }
 
@@ -1722,6 +2066,36 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+}
+
+.style-card__description {
+  order: 4;
+  margin: 10px 0 0;
+  padding-bottom: 0;
+  color: color-mix(in srgb, var(--paper) 76%, transparent);
+  font: 400 0.78rem/1.4 'Inter', sans-serif;
+}
+
+.style-card__read-more {
+  display: block;
+  margin: 0.55rem 0 0;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  vertical-align: baseline;
+}
+
+.style-card__read-more:hover,
+.style-card__read-more:focus-visible {
+  border-color: var(--paper);
+  background: transparent;
+  color: var(--paper);
 }
 
 .style-card__details h3 {
@@ -2512,12 +2886,12 @@
 }
 
 .style-card:has(.style-card__art:hover, .style-card__details:hover) .style-card__meta {
-  transform: scale(0.694);
+  transform: scale(0.7634);
 }
 
 @media (max-width: 800px) {
   .style-card:has(.style-card__art:hover, .style-card__details:hover) {
-    transform: translateY(-30px) scale(1.16);
+    transform: translateY(-30px) scale(1.3);
   }
 
 }
@@ -2928,7 +3302,7 @@
   outline: 0;
 }
 
-.style-page button:not(.style-carousel__page):not(.style-carousel__arrow):not(.style-featured-pagination__item):not(.style-featured__start) {
+.style-page button:not(.style-carousel__page):not(.style-carousel__arrow):not(.style-featured-pagination__item):not(.style-featured__start):not(.style-featured__live-play):not(.style-live-now-action__play) {
   border: 0 !important;
   outline: 0 !important;
   background: rgba(51, 55, 61, 0.4);
@@ -2936,8 +3310,8 @@
   transition: background 0.2s ease, color 0.2s ease, transform 160ms ease;
 }
 
-.style-page button:not(.style-carousel__page):not(.style-carousel__arrow):not(.style-featured-pagination__item):not(.style-featured__start):hover,
-.style-page button:not(.style-carousel__page):not(.style-carousel__arrow):not(.style-featured-pagination__item):not(.style-featured__start):focus-visible {
+.style-page button:not(.style-carousel__page):not(.style-carousel__arrow):not(.style-featured-pagination__item):not(.style-featured__start):not(.style-featured__live-play):not(.style-live-now-action__play):hover,
+.style-page button:not(.style-carousel__page):not(.style-carousel__arrow):not(.style-featured-pagination__item):not(.style-featured__start):not(.style-featured__live-play):not(.style-live-now-action__play):focus-visible {
   border: 0 !important;
   outline: 0 !important;
   background: #fff;
@@ -2953,6 +3327,288 @@
 
 .style-page .style-featured__start {
   transition: transform 160ms ease;
+}
+
+.style-featured__live-control {
+  position: absolute;
+  right: clamp(16px, 3vw, 48px);
+  bottom: clamp(8px, 2.4vw, 32px);
+  z-index: 4;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.style-live-now-action {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: var(--paper);
+  pointer-events: none;
+  text-align: center;
+
+}
+
+.style-page .style-live-now-action__play {
+  display: grid;
+  width: 100px;
+  height: 100px;
+  padding: 0;
+  place-items: center;
+  border: 0 !important;
+  border-radius: 50%;
+  outline: 0 !important;
+  background: transparent !important;
+  color: #F02F3E !important;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 180ms ease, filter 180ms ease, transform 180ms ease;
+
+  svg { width: 100%; height: 100%; }
+  path { fill: currentColor; transform-origin: center; }
+
+  &:hover,
+  &:focus-visible { color: #FF4654 !important; filter: drop-shadow(0 0 12px rgb(240 47 62 / 38%)); transform: scale(1.04); }
+  &:focus-visible { outline: 2px solid currentColor !important; outline-offset: 5px; }
+}
+
+.style-live-now-action__title {
+  margin: 0;
+  color: #F02F3E;
+  background-image: linear-gradient(105deg, transparent 35%, #fff 49%, #fff 51%, transparent 65%), linear-gradient(#F02F3E, #F02F3E);
+  background-size: 240% 100%, 100% 100%;
+  background-position: 120% 0, 0 0;
+  background-repeat: no-repeat;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: live-now-shimmer 5s linear infinite;
+  font-family: 'Inter', sans-serif;
+  font-size: 35px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  line-height: 1;
+}
+
+@keyframes live-now-shimmer {
+  0% { background-position: 120% 0, 0 0; }
+  20% { background-position: -120% 0, 0 0; }
+  100% { background-position: -120% 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .style-live-now-action__title { animation: none; }
+}
+
+.style-live-now-action__hint { color: var(--paper); font-size: 20px; line-height: 1.2; }
+
+.style-page .style-featured__live-play {
+  position: relative;
+  display: grid;
+  width: clamp(76px, 8vw, 104px);
+  min-width: clamp(76px, 8vw, 104px);
+  aspect-ratio: 1;
+  padding: 0;
+  place-items: center;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 50%;
+  outline: none !important;
+  background: transparent !important;
+  color: #F02F3E !important;
+  cursor: pointer;
+  display: none;
+  transition: transform 180ms ease, filter 180ms ease;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  circle {
+    fill: rgb(12 13 13 / 28%);
+    stroke: currentColor;
+    stroke-width: 2.5;
+    transition: fill 180ms ease, stroke-width 180ms ease;
+  }
+
+  path {
+    fill: currentColor;
+    transform-origin: center;
+    transition: transform 180ms ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border: 0 !important;
+    outline: 2px solid rgb(240 47 62 / 48%) !important;
+    outline-offset: 5px;
+    background: transparent !important;
+    color: #FF4654 !important;
+    filter: drop-shadow(0 0 12px rgb(240 47 62 / 38%));
+    transform: scale(1.04);
+  }
+
+  &:hover circle,
+  &:focus-visible circle {
+    fill: rgb(240 47 62 / 14%);
+    stroke-width: 3;
+  }
+
+  &:hover path,
+  &:focus-visible path {
+    transform: scale(1.06);
+  }
+}
+
+.style-featured__countdown-label {
+  color: #F02F3E;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  line-height: 1;
+}
+
+.style-featured__live-play .style-featured__tooltip {
+  font-size: 13px;
+}
+
+.style-featured__live-play:hover .style-featured__tooltip,
+.style-featured__live-play:focus-visible .style-featured__tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.style-featured__countdown {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(5px, 0.8vw, 10px);
+  color: var(--paper);
+  font-family: 'Inter', sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.style-featured__countdown-unit {
+  display: grid;
+  min-width: 30px;
+  justify-items: center;
+  gap: 5px;
+
+  strong {
+    font-size: clamp(1.05rem, 1.6vw, 1.45rem);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  small {
+    color: var(--paper-dim);
+    font-size: 0.58rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}
+
+.style-featured__countdown-value {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 2ch;
+  height: 1.15em;
+  overflow: hidden;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-variant-numeric: normal;
+  letter-spacing: 0;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.style-featured__countdown-digit-window {
+  position: relative;
+  display: block;
+  flex: 0 0 1ch;
+  width: 1ch;
+  min-width: 1ch;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.style-featured__countdown-digit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.style-featured__countdown-digit--enter {
+  animation: countdown-digit-enter 0.42s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.style-featured__countdown-digit--leave {
+  animation: countdown-digit-leave 0.42s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes countdown-digit-enter {
+  from { opacity: 0; transform: translateY(-120%); }
+  50% { opacity: 1; }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes countdown-digit-leave {
+  from { opacity: 1; transform: translateY(0); }
+  50% { opacity: 1; }
+  to { opacity: 0; transform: translateY(120%); }
+}
+
+.style-featured__countdown-separator {
+  padding-top: 1px;
+  color: #F02F3E;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.style-featured__countdown--live {
+  color: #F02F3E;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+@media (max-width: 600px) {
+  .style-featured__live-control {
+    right: 10px;
+    bottom: 8px;
+    gap: 5px;
+    align-items: flex-start;
+  }
+
+  .style-page .style-featured__live-play {
+    width: 76px;
+    min-width: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .style-featured__countdown-digit {
+    animation-duration: 0.01ms;
+  }
 }
 
 /* Keep the instructor disclosure transparent until it is interacted with;

@@ -1,8 +1,9 @@
+import { MagazineService, MagazineIssue } from '../../core/magazine.service';
 import { CourseOverview } from '../../core/course-overview';
 import { AfterViewInit, Component, ElementRef, HostListener, Injector, OnChanges, OnDestroy, SimpleChanges, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, map, merge, Observable, of, scan, timeout } from 'rxjs';
 import { Course, CourseDetail, CourseLevelSlug, Lesson, Person } from '../../core/models';
 import { profilePlaceholderUrl } from '../../core/profile-placeholders';
 import { CoursesService } from '../../core/courses.service';
@@ -13,14 +14,17 @@ import { trailerEmbedUrl } from './trailer-embed-url';
 import { nextFeaturedIndex } from './featured-pagination';
 import { environment } from '../../../environments/environment';
 import { LiveShow } from '../../core/live-shows';
+import { liveShowOnDay, liveShowScheduleLabel, liveShowStart, localScheduleTime } from '../../core/live-show-schedule';
 
 const EMPTY_EDGES: ScrollEdges = { atStart: true, atEnd: true };
 type CarouselKind = 'shows' | 'live' | 'trading' | 'platform';
-type LandingMode = 'home' | 'trading' | 'platform' | 'shows' | 'live';
+type LandingMode = 'home' | 'trading' | 'platform' | 'shows' | 'live' | 'magazine';
 const PAGE_EXIT_DURATION = 280;
 const STYLE2_SCROLL_STORAGE_KEY = 'tcnexus-style2-trading-scroll';
 const STYLE2_FEATURED_KIND_STORAGE_KEY = 'tcnexus-style2-featured-kind';
 const STYLE3_FEATURED_IMAGE_URL = '/shows/the-primer-BG-ratio-8by3.jpg';
+const SCHEDULE_LABEL_WIDTH = 92;
+const SCHEDULE_COLUMN_WIDTH = 250;
 
 interface ReturnOverlayState {
   thumbnailUrl: string;
@@ -34,6 +38,14 @@ interface ScheduleEvent {
   tone: 'cyan' | 'red';
 }
 
+interface LandingFeedState {
+  courses: Course[];
+  shows: Course[];
+  liveShows: Course[];
+}
+
+type LandingFeedUpdate = Partial<LandingFeedState>;
+
 @Component({
   selector: 'app-layout-style-3',
   imports: [RowScrollDirective, CourseOverview],
@@ -41,6 +53,7 @@ interface ScheduleEvent {
   styleUrl: './layout-style-3.scss'
 })
 export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
+  protected readonly magazineIssues = signal<MagazineIssue[]>([]);
   readonly featuredImageOverrides = input<Readonly<Record<string, string>>>({});
   readonly featuredTitleImageOverrides = input<Readonly<Record<string, string>>>({});
   readonly preferMobileMedia = input(false);
@@ -73,6 +86,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   private coursePreviewCloseTimer?: ReturnType<typeof setTimeout>;
   private overviewCloseTimer?: ReturnType<typeof setTimeout>;
   private trailerCloseTimer?: ReturnType<typeof setTimeout>;
+  private liveCountdownTimer?: ReturnType<typeof setInterval>;
   private readonly scrollSettledTimers: Partial<Record<CarouselKind, ReturnType<typeof setTimeout>>> = {};
   private featuredWheelLockUntil = 0;
   private featuredTouchStartX: number | null = null;
@@ -103,13 +117,29 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
 
   protected readonly courses = signal<Course[]>([]);
   protected readonly shows = signal<Course[]>([]);
+  protected readonly contentReady = signal(false);
   protected readonly landingMode = signal<LandingMode>('home');
   protected readonly tradingOnly = computed(() => this.landingMode() === 'trading');
   protected readonly platformOnly = computed(() => this.landingMode() === 'platform');
   protected readonly showsOnly = computed(() => this.landingMode() === 'shows');
   protected readonly liveOnly = computed(() => this.landingMode() === 'live');
+  protected readonly magazineOnly = computed(() => this.landingMode() === 'magazine');
   protected readonly liveShows = signal<LiveShow[]>([]);
   protected readonly liveShowCourses = signal<Course[]>([]);
+  protected readonly activeOrUpcomingLiveShowCourses = computed(() => {
+    const now = this.countdownNow();
+    return this.liveShowCourses().filter(show => !this.hasLiveShowEnded(show, now));
+  });
+  protected readonly currentLiveShows = computed(() => {
+    const activeIds = new Set(this.activeOrUpcomingLiveShowCourses().map(show => show.id));
+    return this.liveShows().filter(show => activeIds.has(Number(show.id)));
+  });
+  protected readonly pastLiveShowCourses = computed(() => {
+    const now = this.countdownNow();
+    return this.liveShowCourses()
+      .filter(show => this.hasLiveShowEnded(show, now))
+      .sort((a, b) => (this.liveShowStartTimestamp(b) ?? 0) - (this.liveShowStartTimestamp(a) ?? 0));
+  });
 
   protected scheduleDays(): Date[] {
     const today = new Date();
@@ -125,30 +155,20 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   protected isScheduleToday(day: Date): boolean { return this.scheduleDateKey(day) === this.scheduleDateKey(new Date()); }
   protected scheduleDateKey(day: Date): string { return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`; }
   protected scheduleShowsForDay(day: Date): ScheduleEvent[] {
-    const realShows = this.liveShowCourses().filter(show => show.live_start_date === this.scheduleDateKey(day)).map(show => ({ id: show.id, title: show.title, start: this.scheduleEventTime(show), duration: Number(show.live_duration || 60), tone: show.title.toLowerCase().includes('live with lex') || show.live_status?.toLowerCase() === 'live' ? 'red' as const : 'cyan' as const }));
-    const isToday = day.getTime() === new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime();
-    if (realShows.length && !(isToday && !realShows.some(show => show.title.toLowerCase().includes('live with lex')))) return realShows;
-    const base = this.scheduleStartMinutes();
-    const demo = [
-      { title: 'Morning Brief', offset: 30, duration: 90, tone: 'cyan' as const },
-      { title: 'Live with Lex', offset: 150, duration: 120, tone: 'red' as const },
-      { title: 'Tech Today', offset: 60, duration: 150, tone: 'cyan' as const },
-      { title: 'Industry Insights', offset: 240, duration: 120, tone: 'cyan' as const },
-      { title: 'Global Update', offset: 90, duration: 150, tone: 'cyan' as const },
-      { title: 'Innovation Hour', offset: 180, duration: 150, tone: 'cyan' as const },
-      { title: 'Weekend Digest', offset: 30, duration: 120, tone: 'cyan' as const },
-    ];
-    const item = demo[day.getDay() % demo.length];
-    const fallback = { ...item, start: this.formatScheduleTime(base + item.offset), id: `demo-${this.scheduleDateKey(day)}` };
-    if (isToday && !realShows.some(show => show.title.toLowerCase().includes('live with lex'))) return [{ title: 'Live with Lex', start: this.formatScheduleTime(base + 150), duration: 120, tone: 'red' as const, id: `demo-live-with-lex-${this.scheduleDateKey(day)}` }, fallback];
-    return [fallback];
+    this.countdownNow();
+    const realShows = this.liveShowCourses().filter(show => liveShowOnDay(show, day)).map(show => ({ id: show.id, title: show.title, start: this.scheduleEventTime(show), duration: Number(show.live_duration || 60), tone: this.scheduleEventIsLive(show) ? 'red' as const : 'cyan' as const }));
+    return realShows;
   }
-  protected scheduleEventStyle(show: ScheduleEvent): string { const start = this.scheduleMinutes(show.start); return `left: ${Math.max(start - this.scheduleStartMinutes(), 0) / 30 * 92}px; width: ${Math.max(show.duration / 30 * 92 - 8, 84)}px;`; }
+  protected scheduleEventStyle(show: ScheduleEvent): string { const start = this.scheduleMinutes(show.start); return `left: ${Math.max(start - this.scheduleStartMinutes(), 0) / 30 * SCHEDULE_COLUMN_WIDTH}px; width: ${Math.max(show.duration / 30 * SCHEDULE_COLUMN_WIDTH - 8, 84)}px;`; }
   protected scheduleEventClass(show: ScheduleEvent): string { return `live-schedule__event--${show.tone}`; }
-  protected scheduleNowStyle(): string { const minutes = new Date().getHours() * 60 + new Date().getMinutes(); return `left: ${Math.max(minutes - this.scheduleStartMinutes(), 0) / 30 * 92 + 92}px;`; }
+  protected scheduleNowOffset(): number { const minutes = new Date().getHours() * 60 + new Date().getMinutes(); return SCHEDULE_LABEL_WIDTH + Math.max(minutes - this.scheduleStartMinutes(), 0) / 30 * SCHEDULE_COLUMN_WIDTH; }
   protected scheduleNowVisible(): boolean { return true; }
-  protected scheduleEventTime(show: Course): string { const minutes = this.scheduleMinutes(show.live_start_time); return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`; }
-  protected scheduleEventRange(show: ScheduleEvent): string { const end = this.scheduleMinutes(show.start) + show.duration; return `${show.start} – ${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`; }
+  protected scheduleEventIsLive(show: Course): boolean { return this.isLiveNow(show, this.countdownNow()); }
+  protected scheduleEventTime(show: Course): string {
+    const start = liveShowStart(show);
+    return start ? localScheduleTime(start) : show.live_start_time || 'LIVE';
+  }
+  protected scheduleEventRange(show: ScheduleEvent): string { const end = this.scheduleMinutes(show.start) + show.duration; return `${show.start} – ${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`; }
   protected openScheduleEvent(show: ScheduleEvent, pointerEvent?: Event): void {
     this.cancelScheduleEventClose();
     if (pointerEvent instanceof MouseEvent) {
@@ -179,8 +199,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   protected closeScheduleEvent(): void { if (!this.selectedScheduleEvent() || this.scheduleEventClosing()) return; this.cancelScheduleEventClose(); this.scheduleEventCloseTimer = setTimeout(() => { this.scheduleEventClosing.set(true); setTimeout(() => { this.selectedScheduleEvent.set(null); this.scheduleEventClosing.set(false); }, 220); }, 120); }
   protected cancelScheduleEventClose(): void { if (this.scheduleEventCloseTimer) { clearTimeout(this.scheduleEventCloseTimer); this.scheduleEventCloseTimer = undefined; } this.scheduleEventClosing.set(false); }
   protected playScheduleEvent(show: ScheduleEvent, event: Event): void { event.stopPropagation(); void this.router.navigate(['/live-stream-layout'], { queryParams: { liveTitle: show.title } }); }
-  protected scheduleEventHost(show: Course): string { return show.hosts?.[0]?.name || 'TC Nexus'; }
-  protected scheduleEventHostPhoto(show: Course): string { return show.hosts?.[0]?.photo || profilePlaceholderUrl(show.hosts?.[0]?.id || 0); }
+  protected scheduleEventHostPhoto(host: Person | null): string { return host?.photo || profilePlaceholderUrl(host?.id || 0); }
   protected profilePlaceholderUrl(id: number): string { return profilePlaceholderUrl(id); }
   protected scheduleEventDuration(show: Course): string { const minutes = Number(show.live_duration || 0); return minutes >= 60 ? `${Math.floor(minutes / 60)}${minutes % 60 ? ` hr ${minutes % 60} min` : ' hr'}` : `${minutes || 0} min`; }
   protected beginScheduleDrag(event: PointerEvent): void { if ((event.target as HTMLElement).closest('.live-schedule__event')) return; const viewport = event.currentTarget as HTMLElement; this.scheduleDragging = true; this.scheduleDragStartX = event.clientX; this.scheduleScrollStart = viewport.scrollLeft; viewport.setPointerCapture(event.pointerId); }
@@ -190,14 +209,36 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   private formatScheduleTime(minutes: number): string { const normalized = Math.min(Math.max(minutes, 0), 1439); return `${String(Math.floor(normalized / 60)).padStart(2, '0')}:${String(normalized % 60).padStart(2, '0')}`; }
   private scheduleMinutes(value: string | null | undefined): number { const match = String(value || '').match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i); if (!match) return this.scheduleStartMinutes(); let hour = Number(match[1]); const minute = Number(match[2] || 0); const meridiem = match[3]?.toUpperCase(); if (meridiem === 'PM' && hour < 12) hour += 12; if (meridiem === 'AM' && hour === 12) hour = 0; return hour * 60 + minute; }
 
-  protected openLiveShow(id: string): void {
-    void this.router.navigate(['/live', id]);
+  protected openLiveShow(id: string | number): void {
+    const showId = String(id);
+    const show = this.liveShowCourses().find(course => String(course.id) === showId);
+    if (show) {
+      this.openLiveShowDestination(show);
+      return;
+    }
+    void this.router.navigate(['/live', showId]);
   }
+
+  protected openMagazineIssue(issue: { route: string | null }, event?: Event): void {
+    event?.stopPropagation();
+    if (issue.route) {
+      void this.router.navigateByUrl(issue.route);
+    }
+  }
+
+  protected selectMagazineFeatured(index: number): void {
+    if (index >= 0 && index < this.magazineFeaturedItems().length) this.magazineFeaturedIndex.set(index);
+  }
+
   protected readonly tradingCourseItems = computed(() => this.courses().filter(course =>
     !this.isPlatformCourse(course) && !course.course_types.includes('Shows')));
   protected readonly platformCourseItems = computed(() => this.courses().filter(course =>
     this.isPlatformCourse(course)));
   protected readonly featured = signal<Course | null>(null);
+  protected readonly magazineFeaturedIndex = signal(0);
+  protected readonly magazineFeaturedItems = computed(() => this.magazineIssues());
+  protected readonly magazineFeatured = computed(() => this.magazineFeaturedItems()[this.magazineFeaturedIndex()] ?? null);
+  protected readonly countdownNow = signal(Date.now());
   protected readonly selectedScheduleEvent = signal<Course | null>(null);
   protected readonly scheduleEventClosing = signal(false);
   protected readonly schedulePopupPosition = signal({ x: 24, y: 24 });
@@ -242,6 +283,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
     return items[(this.featuredIndex() + direction + items.length) % items.length] ?? null;
   }
   protected readonly descriptionExpanded = signal(false);
+  protected readonly cardDescriptionExpanded = signal<ReadonlySet<string | number>>(new Set());
   protected readonly descriptionMotion = signal<'closed' | 'opening' | 'open' | 'closing'>('closed');
   protected readonly descriptionOpen = computed(() => this.descriptionMotion() !== 'closed');
   protected readonly featuredDetail = signal<CourseDetail | null>(null);
@@ -534,9 +576,19 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   constructor() {
+    inject(MagazineService).list().subscribe({
+      next: issues => {
+        this.magazineIssues.set(issues);
+        if (this.magazineOnly()) this.contentReady.set(true);
+      },
+      error: () => {
+        this.magazineIssues.set([]);
+        if (this.magazineOnly()) this.contentReady.set(true);
+      }
+    });
     const requestedLandingMode = this.landingModeFilter() ?? this.route.snapshot.data['landingMode'];
     this.landingMode.set(
-      requestedLandingMode === 'trading' || requestedLandingMode === 'platform' || requestedLandingMode === 'shows' || requestedLandingMode === 'live'
+      requestedLandingMode === 'trading' || requestedLandingMode === 'platform' || requestedLandingMode === 'shows' || requestedLandingMode === 'live' || requestedLandingMode === 'magazine'
         ? requestedLandingMode
         : 'home'
     );
@@ -547,23 +599,56 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
       this.returnOverlay.set({ thumbnailUrl: this.pendingReturn.thumbnailUrl });
     }
 
-    forkJoin({
-      courses: this.coursesService.getCourses(),
-      shows: this.coursesService.getShows().pipe(catchError(() => of([] as Course[]))),
-      liveShows: this.coursesService.getLiveShows().pipe(catchError(() => of([] as Course[]))),
-    }).subscribe({
+    // Keep the loading surface in place while the normal API responses are
+    // arriving, but always release it as a safe fallback if a feed stalls.
+    window.setTimeout(() => this.contentReady.set(true), 4_000);
+
+    const loadingLiveRoute = this.liveOnly();
+    // Do not make visible content wait on the slowest catalog endpoint. Each
+    // response updates the page as it arrives; the Live route still requests
+    // only its own feed.
+    const feeds: Observable<LandingFeedUpdate>[] = [
+      this.coursesService.getLiveShows().pipe(
+        timeout(8_000),
+        catchError(() => of([] as Course[])),
+        map(liveShows => ({ liveShows })),
+      ),
+    ];
+    if (!loadingLiveRoute) {
+      feeds.push(
+        this.coursesService.getCourses().pipe(
+          timeout(8_000),
+          catchError(() => of([] as Course[])),
+          map(courses => ({ courses })),
+        ),
+        this.coursesService.getShows().pipe(
+          timeout(8_000),
+          catchError(() => of([] as Course[])),
+          map(shows => ({ shows })),
+        ),
+      );
+    }
+
+    merge(...feeds).pipe(
+      scan(
+        (state: LandingFeedState, update: LandingFeedUpdate): LandingFeedState => ({ ...state, ...update }),
+        { courses: [], shows: [], liveShows: [] } as LandingFeedState,
+      ),
+    ).subscribe({
       next: ({ courses, shows, liveShows }) => {
-        this.liveShowCourses.set(liveShows);
+        const scheduledLiveShows = liveShows.filter(show => this.hasLiveShowSchedule(show));
+        const orderedLiveShows = [...scheduledLiveShows].sort((a, b) => this.compareLiveShowSchedule(a, b));
+        const activeOrUpcomingLiveShows = orderedLiveShows.filter(show => !this.hasLiveShowEnded(show));
+        this.liveShowCourses.set(orderedLiveShows);
         setTimeout(() => this.positionScheduleAtCurrentHour(), 0);
-        this.liveShows.set(liveShows.map(show => ({
+        this.liveShows.set(activeOrUpcomingLiveShows.map(show => ({
           id: String(show.id),
           title: show.title,
           status: 'LIVE SOON',
-          scheduleLabel: 'Live show',
+          scheduleLabel: liveShowScheduleLabel(show),
           description: show.excerpt || '',
-          host: show.hosts?.[0]?.name || 'TC Nexus',
-          hostPhotoUrl: show.hosts?.[0]?.photo || null,
-          guests: [],
+          hosts: show.hosts?.length ? show.hosts : [{ id: 0, name: 'TC Nexus', photo: null }],
+          guests: show.guests || [],
           thumbnailUrl: show.thumbnail || show.image || '/shows/the-primer-BG-ratio-8by3.jpg',
           embedUrl: '/live-stream-layout',
         })));
@@ -579,8 +664,8 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
             : this.showsOnly()
               ? [...showCandidates]
               : this.liveOnly()
-                ? [...liveShows]
-                : [...allCourseCandidates, ...showCandidates, ...liveShows];
+                ? [...activeOrUpcomingLiveShows]
+                : [...allCourseCandidates, ...showCandidates, ...activeOrUpcomingLiveShows];
         const featuredItems = this.filterFeaturedItems(available);
         const queryFeaturedId = this.readQueryNumber('style2Featured');
         // A return transition or an explicit query parameter may pin the
@@ -595,7 +680,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
             : this.showsOnly()
               ? showCandidates
               : this.liveOnly()
-                ? liveShows
+                ? activeOrUpcomingLiveShows
               : previousKind === 'show'
                 ? allCourseCandidates
                 : previousKind === 'course'
@@ -603,7 +688,18 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
                   : previousKind === 'live'
                     ? [...allCourseCandidates, ...showCandidates]
                   : available);
-        const featured = savedFeatured
+        const nextUpcomingLiveShow = featuredItems.find(item =>
+          this.isLiveShow(item) && (this.liveShowStartTimestamp(item) ?? 0) > Date.now()
+        );
+        const currentLiveShow = featuredItems.find(item => this.isLiveNow(item));
+        // The catalog feeds arrive independently. Preserve the first visible
+        // choice for this visit so the hero does not flash to a second image
+        // as later feeds finish, while still letting an active broadcast lead.
+        const initialFeatured = this.featured();
+        const featured = currentLiveShow
+          ?? initialFeatured
+          ?? nextUpcomingLiveShow
+          ?? savedFeatured
           ?? alternatingCandidates[Math.floor(Math.random() * alternatingCandidates.length)]
           ?? available[0]
           ?? null;
@@ -616,6 +712,9 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
         );
         this.selectedLanguage.set(this.courseLanguages(featured)[0]?.slug ?? 'en');
         this.courses.set(this.showsOnly() ? [] : environment.production ? courses.slice(0, 12) : courses);
+        // A populated primary catalog feed can reveal the homepage immediately.
+        // Live must also reveal its intentional empty state when no show exists.
+        if (this.liveOnly() || courses.length > 0 || shows.length > 0) this.contentReady.set(true);
         if (this.pendingReturn) {
           // Wait for Angular to commit the async course list to the DOM. The
           // track exists before the cards do, so restoring from rAF alone can
@@ -633,13 +732,18 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
           });
         }
       },
+      error: () => this.contentReady.set(true),
     });
+    this.liveCountdownTimer = window.setInterval(() => {
+      this.countdownNow.set(Date.now());
+      this.refreshFeaturedAfterLiveShowEnd();
+    }, 1_000);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['landingModeFilter']) return;
     const requested = this.landingModeFilter();
-    if (requested !== 'trading' && requested !== 'platform' && requested !== 'shows' && requested !== 'live' && requested !== 'home') return;
+    if (requested !== 'trading' && requested !== 'platform' && requested !== 'shows' && requested !== 'live' && requested !== 'magazine' && requested !== 'home') return;
     if (requested === this.landingMode()) return;
     this.landingMode.set(requested);
     this.syncFeaturedForLandingMode();
@@ -653,8 +757,8 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
         : this.showsOnly()
           ? this.shows()
           : this.liveOnly()
-            ? this.liveShowCourses()
-            : [...this.tradingCourseItems(), ...this.platformCourseItems(), ...this.shows(), ...this.liveShowCourses()];
+            ? this.activeOrUpcomingLiveShowCourses()
+            : [...this.tradingCourseItems(), ...this.platformCourseItems(), ...this.shows(), ...this.activeOrUpcomingLiveShowCourses()];
     const featured = this.filterFeaturedItems(available)[0] ?? null;
     this.featured.set(featured);
     this.featuredIndex.set(0);
@@ -697,9 +801,10 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
     setTimeout(() => this.positionScheduleAtCurrentHour(), 0);
   }
 
-  private positionScheduleAtCurrentHour(): void { const viewport = this.scheduleViewport()?.nativeElement; if (!viewport) return; const previousHour = Math.max(new Date().getHours() - 1, 0); viewport.scrollLeft = previousHour * 2 * 92; }
+  private positionScheduleAtCurrentHour(): void { const viewport = this.scheduleViewport()?.nativeElement; if (!viewport) return; viewport.scrollLeft = Math.max(0, this.scheduleNowOffset() - viewport.clientWidth / 2); }
 
   ngOnDestroy(): void {
+    if (this.liveCountdownTimer !== undefined) clearInterval(this.liveCountdownTimer);
     const track = this.track()?.nativeElement;
     const platformTrack = this.platformTrack()?.nativeElement;
     const showsTrack = this.showsTrack()?.nativeElement;
@@ -851,6 +956,79 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
     return this.liveShowCourses().some(show => show.id === course.id);
   }
 
+  protected liveCountdown(course: Course): { days: string; hours: string; minutes: string; seconds: string; showSeconds: boolean; isLive: boolean } | null {
+    const target = this.liveShowStartTimestamp(course);
+    if (target === null) return null;
+    const now = this.countdownNow();
+    const totalSeconds = Math.max(0, Math.floor((target - now) / 1_000));
+    return {
+      days: String(Math.floor(totalSeconds / 86_400)).padStart(2, '0'),
+      hours: String(Math.floor((totalSeconds % 86_400) / 3_600)).padStart(2, '0'),
+      minutes: String(Math.floor((totalSeconds % 3_600) / 60)).padStart(2, '0'),
+      seconds: String(totalSeconds % 60).padStart(2, '0'),
+      showSeconds: target - now <= 10 * 60_000,
+      isLive: target <= now,
+    };
+  }
+
+  protected countdownDigits(value: string): string[] {
+    return Array.from(value);
+  }
+
+  protected liveShowCardCountdown(showId: string): { days: string; hours: string; minutes: string; seconds: string; showSeconds: boolean; isLive: boolean } | null {
+    const show = this.liveShowCourses().find(item => String(item.id) === showId);
+    if (!show) return null;
+    const target = this.liveShowStartTimestamp(show);
+    if (target === null) return null;
+    const durationMinutes = Number(show.live_duration);
+    const now = this.countdownNow();
+    const stillLive = durationMinutes > 0 && now <= target + durationMinutes * 60_000;
+    if (target <= now && !stillLive) return null;
+    return this.liveCountdown(show);
+  }
+
+  protected isLiveShowLive(showId: string): boolean {
+    const show = this.liveShowCourses().find(item => String(item.id) === showId);
+    return Boolean(show && this.isLiveNow(show));
+  }
+
+  private liveShowStartTimestamp(course: Course): number | null {
+    return liveShowStart(course)?.getTime() ?? null;
+  }
+
+  private isLiveNow(course: Course, now = Date.now()): boolean {
+    const start = this.liveShowStartTimestamp(course);
+    const durationMinutes = Number(course.live_duration);
+    return start !== null && durationMinutes > 0 && now >= start && now <= start + durationMinutes * 60_000;
+  }
+
+  private hasLiveShowEnded(course: Course, now = Date.now()): boolean {
+    const start = this.liveShowStartTimestamp(course);
+    const durationMinutes = Number(course.live_duration);
+    return start !== null && durationMinutes > 0 && now > start + durationMinutes * 60_000;
+  }
+
+  private hasLiveShowSchedule(course: Course): boolean {
+    return this.liveShowStartTimestamp(course) !== null && Number(course.live_duration) > 0;
+  }
+
+  private compareLiveShowSchedule(a: Course, b: Course): number {
+    const aLive = this.isLiveNow(a);
+    const bLive = this.isLiveNow(b);
+    if (aLive !== bLive) return aLive ? -1 : 1;
+    const aStart = this.liveShowStartTimestamp(a);
+    const bStart = this.liveShowStartTimestamp(b);
+    if (aStart === null || bStart === null) {
+      if (aStart === null && bStart === null) return 0;
+      return aStart === null ? 1 : -1;
+    }
+    const now = Date.now();
+    const aUpcoming = aStart >= now;
+    const bUpcoming = bStart >= now;
+    if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1;
+    return aUpcoming ? aStart - bStart : bStart - aStart;
+  }
+
   protected isShow(course: Course): boolean {
     return course.course_types.includes('Shows') || this.shows().some(show => show.id === course.id);
   }
@@ -909,6 +1087,19 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
     this.syncDescriptionMotion();
   }
 
+  protected isCardDescriptionExpanded(id: string | number): boolean {
+    return this.cardDescriptionExpanded().has(id);
+  }
+
+  protected toggleCardDescription(id: string | number, event: Event): void {
+    event.stopPropagation();
+    this.cardDescriptionExpanded.update(expanded => {
+      const next = new Set(expanded);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
   private syncDescriptionMotion(): void {
     const requested = this.descriptionExpanded();
     if (requested) {
@@ -939,7 +1130,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
 
   protected startWatching(course: Course): void {
     if (this.isLiveShow(course)) {
-      void this.router.navigate(['/live', String(course.id)]);
+      this.openLiveShowDestination(course);
       return;
     }
     this.router.navigate(['/courses', course.id]);
@@ -973,13 +1164,27 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
 
   protected openCourse(course: Course, event?: Event): void {
     if (this.isLiveShow(course)) {
-      void this.router.navigate(['/live', String(course.id)]);
+      this.openLiveShowDestination(course);
       return;
     }
     const source = event?.currentTarget instanceof HTMLElement
       ? event.currentTarget.closest('.style-card') as HTMLElement | null
       : null;
     this.navigateToCourse(course, source?.getBoundingClientRect());
+  }
+
+  private openLiveShowDestination(course: Course): void {
+    if (this.isLiveNow(course)) {
+      void this.router.navigate(['/live-stream-layout'], {
+        queryParams: {
+          liveTitle: course.title,
+          liveShowId: String(course.id),
+          vimeoLiveEventId: course.vimeo_live_event_id || undefined,
+        },
+      });
+      return;
+    }
+    void this.router.navigate(['/live', String(course.id)]);
   }
 
   protected openCoursePreview(course: Course, event: Event): void {
@@ -1365,9 +1570,30 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private filterFeaturedItems(items: Course[]): Course[] {
-    return items
-      .filter(item => !this.preferMobileMedia() || Boolean(this.mobileFeaturedImageUrl(item)))
+    const now = this.countdownNow();
+    const filtered = items
+      .filter(item => !this.isLiveShow(item) || !this.hasLiveShowEnded(item, now))
+      .filter(item => this.isLiveShow(item) || !this.preferMobileMedia() || Boolean(this.mobileFeaturedImageUrl(item)))
       .filter((item, index, all) => all.findIndex(candidate => candidate.id === item.id) === index);
+    const activeLiveShow = filtered.find(item => this.isLiveNow(item));
+    if (activeLiveShow) return [activeLiveShow, ...filtered.filter(item => item.id !== activeLiveShow.id)];
+    const nearestLiveShow = filtered
+      .filter(item => this.isLiveShow(item))
+      .map(item => ({ item, start: this.liveShowStartTimestamp(item) }))
+      .filter((entry): entry is { item: Course; start: number } => entry.start !== null && entry.start > Date.now())
+      .sort((a, b) => a.start - b.start)[0]?.item;
+    return nearestLiveShow
+      ? [nearestLiveShow, ...filtered.filter(item => item.id !== nearestLiveShow.id)]
+      : filtered;
+  }
+
+  private refreshFeaturedAfterLiveShowEnd(): void {
+    const featured = this.featured();
+    if (!featured || !this.isLiveShow(featured) || !this.hasLiveShowEnded(featured, this.countdownNow())) return;
+    const replacement = this.featuredItems()[0] ?? null;
+    this.featured.set(replacement);
+    this.featuredIndex.set(0);
+    this.featuredDetail.set(null);
   }
 
   protected featuredTitleImageUrl(course: Course): string | null {
@@ -1418,6 +1644,18 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   protected onCardLeave(): void {
     // Keep the edge origin on the card through its scale-down transition.
     // Removing it here makes the card jump back to center before it shrinks.
+  }
+
+  @HostListener('wheel', ['$event'])
+  protected redirectCarouselWheel(event: WheelEvent): void {
+    const target = event.target;
+    if (
+      !(target instanceof Element)
+      || !target.closest('.style-carousel__track')
+      || Math.abs(event.deltaY) <= Math.abs(event.deltaX)
+    ) return;
+    event.preventDefault();
+    window.scrollBy({ top: event.deltaY, behavior: 'auto' });
   }
 
   private measureEdges(kind: CarouselKind = 'trading'): void {

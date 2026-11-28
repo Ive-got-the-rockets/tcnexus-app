@@ -1,4 +1,6 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://api.tcnexus.tv/wp-json/tcnexus/v1'
+  // Vercel proxies this path to WordPress so the browser receives all catalog
+  // feeds from the TC Nexus origin and is never blocked by API CORS headers.
+  apiBaseUrl: '/api'
 };

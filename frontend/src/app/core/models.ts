@@ -57,6 +57,9 @@ export interface Course {
   vimeo_live_event_id?: string | null;
   live_start_date?: string | null;
   live_start_time?: string | null;
+  /** IANA source time zone selected in the Live Show Builder. */
+  live_time_zone?: string | null;
+  live_start_at?: string | null;
   live_duration?: string | null;
   live_status?: string | null;
   hosts?: Person[];
@@ -239,11 +242,14 @@ export interface MembershipTierSettings {
   bullets: string[];
 }
 
+export type MembershipPeriodMonths = 1 | 3 | 6 | 9 | 12;
+
 export interface PaidMembershipSettings {
   heading: string;
   message: string;
   footer_text: string;
   save_percent: number;
+  period_discounts: Record<3 | 6 | 9 | 12, number>;
   show_monthly_year_total: boolean;
   show_annual_year_total: boolean;
   currency: string;

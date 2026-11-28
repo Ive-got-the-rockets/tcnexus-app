@@ -1,4 +1,4 @@
-import { AccessCheckResult, CardAnimationSettings, MembershipTierSettings, PaidMembershipSettings, RegistrationCopy, RegistrationMedia, RegistrationSettings } from './models';
+import { AccessCheckResult, CardAnimationSettings, MembershipPeriodMonths, MembershipTierSettings, PaidMembershipSettings, RegistrationCopy, RegistrationMedia, RegistrationSettings } from './models';
 import { normalizePopupEditor } from './popup-editor-settings';
 
 export const DEFAULT_CARD_ANIMATION_SETTINGS: CardAnimationSettings = {
@@ -16,7 +16,7 @@ const DEFAULT_TIERS: MembershipTierSettings[] = [
 ];
 
 export const DEFAULT_PAID_MEMBERSHIP_SETTINGS: PaidMembershipSettings = {
-  heading: 'Unlock the full library', message: 'Choose the access level that fits the way you trade.', footer_text: 'Stay curious. Keep going. Cancel anytime · Secure checkout · No hidden fees', save_percent: 20, show_monthly_year_total: true, show_annual_year_total: true, currency: '$', close_label: '×', tiers: DEFAULT_TIERS,
+  heading: 'Unlock the full library', message: 'Choose the access level that fits the way you trade.', footer_text: 'Stay curious. Keep going. Cancel anytime · Secure checkout · No hidden fees', save_percent: 20, period_discounts: { 3: 5, 6: 10, 9: 14, 12: 20 }, show_monthly_year_total: true, show_annual_year_total: true, currency: '$', close_label: '×', tiers: DEFAULT_TIERS,
 };
 
 export const DEFAULT_REGISTRATION_SETTINGS: RegistrationSettings = {
@@ -74,6 +74,8 @@ export function normalizePaidMembershipSettings(value: Partial<PaidMembershipSet
   const source = value ?? {};
   const legacyShowYearTotal = (source as Partial<PaidMembershipSettings> & { show_annual_total?: boolean }).show_annual_total !== false;
   const savePercent = Math.min(100, Math.max(0, Number(source.save_percent ?? DEFAULT_PAID_MEMBERSHIP_SETTINGS.save_percent) || 0));
+  const configuredDiscounts = source.period_discounts ?? DEFAULT_PAID_MEMBERSHIP_SETTINGS.period_discounts;
+  const discountFor = (period: 3 | 6 | 9): number => Math.min(100, Math.max(0, Number(configuredDiscounts[period] ?? DEFAULT_PAID_MEMBERSHIP_SETTINGS.period_discounts[period]) || 0));
   const inputTiers = Array.isArray(source.tiers) ? source.tiers : [];
   const sourceTiers = inputTiers.length ? inputTiers : DEFAULT_TIERS;
   const tiers = sourceTiers.map((sourceTier, index) => {
@@ -95,6 +97,7 @@ export function normalizePaidMembershipSettings(value: Partial<PaidMembershipSet
     message: String(source.message ?? DEFAULT_PAID_MEMBERSHIP_SETTINGS.message).trim() || DEFAULT_PAID_MEMBERSHIP_SETTINGS.message,
     footer_text: String(source.footer_text ?? DEFAULT_PAID_MEMBERSHIP_SETTINGS.footer_text).trim(),
     save_percent: savePercent,
+    period_discounts: { 3: discountFor(3), 6: discountFor(6), 9: discountFor(9), 12: savePercent },
     show_monthly_year_total: source.show_monthly_year_total ?? legacyShowYearTotal,
     show_annual_year_total: source.show_annual_year_total ?? legacyShowYearTotal,
     currency: String(source.currency ?? DEFAULT_PAID_MEMBERSHIP_SETTINGS.currency).trim() || '$',
@@ -105,6 +108,12 @@ export function normalizePaidMembershipSettings(value: Partial<PaidMembershipSet
 
 export function annualPrice(monthlyPrice: number, savePercent: number): number {
   return Math.round(Math.max(0, monthlyPrice) * (1 - Math.min(100, Math.max(0, savePercent)) / 100));
+}
+
+export function periodPrice(monthlyPrice: number, periodMonths: MembershipPeriodMonths, discountPercent: number): number {
+  const monthly = Math.max(0, monthlyPrice);
+  const discount = Math.min(100, Math.max(0, discountPercent));
+  return Math.round(monthly * periodMonths * (1 - discount / 100));
 }
 
 function normalizeMedia(media: RegistrationMedia | undefined): RegistrationMedia {

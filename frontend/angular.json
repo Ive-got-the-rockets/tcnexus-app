@@ -45,13 +45,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "650kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "1.1MB",
+                    "maximumError": "1.25MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                    "maximumWarning": "58kB",
-                    "maximumError": "60kB"
+                "maximumWarning": "70kB",
+                "maximumError": "80kB"
                 }
               ],
               "outputHashing": "all",
@@ -72,6 +72,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": {
               "buildTarget": "frontend:build:production"

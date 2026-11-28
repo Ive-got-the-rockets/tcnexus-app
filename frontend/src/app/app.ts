@@ -7,7 +7,9 @@ import { AccessService } from './core/access.service';
 import { VisitorService } from './core/visitor.service';
 import { CoursesService } from './core/courses.service';
 import { Course } from './core/models';
+import { liveShowOnDay, liveShowStart, localScheduleTime } from './core/live-show-schedule';
 import { profilePlaceholderUrl } from './core/profile-placeholders';
+import { MemberProfileService } from './core/member-profile.service';
 import { RegisterModal } from './features/auth/register-modal';
 
 interface CalendarIconOption { key: string; label: string; svg: string; }
@@ -25,6 +27,7 @@ export class App implements OnInit, OnDestroy {
   protected readonly visitor = inject(VisitorService);
   private readonly accessService = inject(AccessService);
   private readonly coursesService = inject(CoursesService);
+  private readonly memberProfile = inject(MemberProfileService);
 
   protected readonly year = new Date().getFullYear();
   protected readonly headerHidden = signal(false);
@@ -56,6 +59,14 @@ export class App implements OnInit, OnDestroy {
 
   private readonly onScroll = (): void => {
     const currentScrollY = window.scrollY;
+
+    // Live is a schedule-and-carousel destination. Keep its primary
+    // navigation available rather than allowing a transient scroll to hide it.
+    if (this.router.url.split(/[?#]/)[0] === '/live') {
+      this.headerHidden.set(false);
+      this.lastScrollY = currentScrollY;
+      return;
+    }
 
     if (currentScrollY > this.lastScrollY && currentScrollY > 90) {
       this.headerHidden.set(true);
@@ -107,6 +118,7 @@ export class App implements OnInit, OnDestroy {
   protected calendarEventHostPhoto(show: Course): string { return show.hosts?.[0]?.photo || profilePlaceholderUrl(show.hosts?.[0]?.id || 0); }
   protected calendarEventDuration(show: Course): string { const minutes = Number(show.live_duration || 0); if (!minutes) return 'Approximate duration unavailable'; return minutes >= 60 ? `${Math.floor(minutes / 60)}${minutes % 60 ? ` hr ${minutes % 60} min` : ' hr'}` : `${minutes} min`; }
   protected profilePlaceholderUrl(id: number): string { return profilePlaceholderUrl(id); }
+  protected headerProfileImage(): string { return this.memberProfile.avatarUrl(); }
   protected setCalendarView(view: 'month' | 'week'): void { this.calendarView.set(view); if (view === 'week') this.scrollWeekTo0630(); }
   private scrollWeekTo0630(): void { requestAnimationFrame(() => { const scroll = document.querySelector<HTMLElement>('.calendar-modal__week-scroll'); const row = scroll?.querySelector<HTMLElement>('.calendar-modal__week-row'); if (scroll && row) scroll.scrollTop = row.offsetHeight * 13; }); }
   protected shiftCalendar(offset: number): void { this.calendarAnchor.update(date => new Date(date.getFullYear(), date.getMonth() + offset, 1)); }
@@ -116,24 +128,20 @@ export class App implements OnInit, OnDestroy {
   protected calendarMonthLabel(): string { return this.calendarAnchor().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase(); }
   protected calendarDays(): Date[] { const anchor = this.calendarAnchor(); const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1); const start = new Date(first); start.setDate(first.getDate() - first.getDay()); return Array.from({ length: 42 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)); }
   protected weekDays(): Date[] { const anchor = this.calendarAnchor(); const start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate()); start.setDate(start.getDate() - start.getDay()); return Array.from({ length: 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)); }
-  protected eventsForDay(day: Date): Course[] { return this.liveShows().filter(show => show.live_start_date === this.dateKey(day)); }
-  protected eventTime(show: Course): string { return show.live_start_time || 'LIVE'; }
-  protected eventTime24(show: Course): string { const value = String(show.live_start_time || '').trim(); if (!value) return 'LIVE'; const time = this.weekEventTime(show); return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`; }
+  protected eventsForDay(day: Date): Course[] { return this.liveShows().filter(show => liveShowOnDay(show, day)); }
+  protected eventTime(show: Course): string { return this.eventTime24(show); }
+  protected eventTime24(show: Course): string {
+    const start = liveShowStart(show);
+    return start ? localScheduleTime(start) : 'LIVE';
+  }
   protected timeSlots(): Array<{ hour: number; minute: number }> { return Array.from({ length: 48 }, (_, index) => ({ hour: Math.floor(index / 2), minute: index % 2 ? 30 : 0 })); }
   protected timeSlotLabel(slot: { hour: number; minute: number }): string { return `${String(slot.hour).padStart(2, '0')}:${String(slot.minute).padStart(2, '0')}`; }
   protected isQuietTime(slot: { hour: number }): boolean { return slot.hour < 7 || slot.hour >= 19; }
   protected isWeekEventStart(show: Course, hour: number, minute: number): boolean { const time = this.weekEventTime(show); return Math.floor((time.hour * 60 + time.minute) / 30) === hour * 2 + minute / 30; }
   protected weekEventStyle(show: Course): string { const time = this.weekEventTime(show); const duration = Math.max(Number(show.live_duration || 60), 30); const offset = (time.minute % 30) / 30 * 1.45; return `top: ${offset}rem; height: ${Math.max(duration / 60 * 2.9 - .35, 2.2)}rem;`; }
   private weekEventTime(show: Course): { hour: number; minute: number } {
-    const value = String(show.live_start_time || '').trim();
-    const match = value.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i);
-    if (!match) return { hour: 0, minute: 0 };
-    let hour = Number(match[1]);
-    const minute = Number(match[2] || 0);
-    const meridiem = match[3]?.toUpperCase();
-    if (meridiem === 'PM' && hour < 12) hour += 12;
-    if (meridiem === 'AM' && hour === 12) hour = 0;
-    return { hour, minute };
+    const start = liveShowStart(show);
+    return { hour: start?.getHours() ?? 0, minute: start?.getMinutes() ?? 0 };
   }
   protected weekDayLabel(day: Date): string { return day.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(); }
   protected weekDateLabel(day: Date): string { return day.toLocaleDateString('en-US', { day: '2-digit' }); }
@@ -150,6 +158,10 @@ export class App implements OnInit, OnDestroy {
     this.authModal.open('login');
   }
 
+  protected openPricing(): void {
+    this.authModal.open('paid');
+  }
+
   protected editProfile(): void {
     this.router.navigate(['/profile']);
   }
@@ -162,6 +174,10 @@ export class App implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Local-only profile-page preview. It never creates a token or runs in production.
+    if (isDevMode() && (new URLSearchParams(window.location.search).has('profilePreview') || this.visitor.hasLocalProfilePreview())) {
+      this.visitor.enableLocalProfilePreview();
+    }
     this.coursesService.getLiveShows().subscribe({ next: shows => this.liveShows.set(shows), error: () => this.liveShows.set([]) });
     window.addEventListener('scroll', this.onScroll, { passive: true });
     this.routeToMobileLayoutOnSmallScreens();
@@ -184,11 +200,13 @@ export class App implements OnInit, OnDestroy {
   private routeToMobileLayoutOnSmallScreens(): void {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const mobileWidth = 600;
-    const explicitDesktopRoute = path === '/layout-style-3' || path === '/layout-style-4';
+    const explicitDesktopRoute = path === '/layout-style-3' || path === '/layout-style-4' || path === '/animation-style-2' || path === '/magazine';
     const mobileRoute = path === '/mobile-layout-1' || path.startsWith('/mobile-layout-1/');
+    const checkoutRoute = path === '/checkout';
     const chromeFreeRoute = path.startsWith('/tc-lens') || path.startsWith('/courses/');
+    const livePlaybackRoute = path.startsWith('/live/') || path === '/live-stream-layout';
 
-    if (window.matchMedia(`(max-width: ${mobileWidth - 1}px)`).matches && !explicitDesktopRoute && !mobileRoute && !chromeFreeRoute) {
+    if (window.matchMedia(`(max-width: ${mobileWidth - 1}px)`).matches && !explicitDesktopRoute && !mobileRoute && !checkoutRoute && !chromeFreeRoute && !livePlaybackRoute) {
       void this.router.navigateByUrl('/mobile-layout-1', { replaceUrl: true });
     }
   }

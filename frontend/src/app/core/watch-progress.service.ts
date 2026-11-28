@@ -2,13 +2,17 @@ import { Injectable, signal } from '@angular/core';
 
 const STORAGE_KEY = 'tcnexus_watch_progress';
 
-interface LessonProgress {
+export interface LessonProgress {
   currentTime: number;
   duration: number;
   /** Absent on entries saved before this field existed — lastLessonForCourse() just can't match those to a course. */
   courseId?: number;
   /** epoch ms — lets lastLessonForCourse() pick the most recently watched lesson when a course has more than one with saved progress. */
   lastWatchedAt?: number;
+}
+
+export interface WatchHistoryEntry extends LessonProgress {
+  lessonId: number;
 }
 
 /** Lesson id -> last known playback position. */
@@ -39,6 +43,13 @@ export class WatchProgressService {
   /** Raw seconds to resume from. */
   timeFor(lessonId: number): number {
     return this.progress()[lessonId]?.currentTime ?? 0;
+  }
+
+  /** Newest-first playback history for the member profile. */
+  history(): WatchHistoryEntry[] {
+    return Object.entries(this.progress())
+      .map(([lessonId, entry]) => ({ lessonId: Number(lessonId), ...entry }))
+      .sort((a, b) => (b.lastWatchedAt ?? 0) - (a.lastWatchedAt ?? 0));
   }
 
   /** The most recently watched lesson id within a course, or null if nothing's been watched there yet — drives the catalog card's Play button. */

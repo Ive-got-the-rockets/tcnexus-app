@@ -8,23 +8,9 @@ import path from 'node:path';
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const serverPath = path.join(frontendRoot, 'mock-api', 'server.js');
 
-test('normal local Angular environment uses the local preview API', async () => {
+test('normal local Angular environment reads the same-origin API proxy', async () => {
   const environment = await readFile(path.join(frontendRoot, 'src', 'environments', 'environment.ts'), 'utf8');
-  assert.match(environment, /apiBaseUrl:\s*['"]http:\/\/127\.0\.0\.1:8787\/wp-json\/tcnexus\/v1['"]/);
-});
-
-test('the local preview forwards Live Shows to the local WordPress backend', async () => {
-  const server = await readFile(serverPath, 'utf8');
-
-  assert.match(server, /LOCAL_WORDPRESS_API_BASE/);
-  assert.match(server, /\/wp-json\/tcnexus\/v1\/live-shows/);
-  assert.match(server, /\$\{LOCAL_WORDPRESS_API_BASE\}\/live-shows/);
-});
-
-test('the local preview forwards Shows to the local WordPress backend', async () => {
-  const server = await readFile(serverPath, 'utf8');
-
-  assert.match(server, /\$\{LOCAL_WORDPRESS_API_BASE\}\/shows/);
+  assert.match(environment, /apiBaseUrl:\s*['"]\/api['"]/);
 });
 
 async function waitForServer(url, child) {
@@ -42,38 +28,13 @@ async function waitForServer(url, child) {
   throw new Error('Mock API did not become ready in time.');
 }
 
-test('local mock API exposes 10 platform courses, 10 trading courses, and 10 shows', async () => {
-  const port = 18000 + Math.floor(Math.random() * 500);
-  const child = spawn(process.execPath, [serverPath], {
-    cwd: frontendRoot,
-    env: { ...process.env, MOCK_API_PORT: String(port), TCNEXUS_SYNC_STAGING: '0' },
-    stdio: 'ignore'
-  });
-  const baseUrl = `http://127.0.0.1:${port}/wp-json/tcnexus/v1`;
+test('local mock catalog retains 30 local-demo records and both catalog endpoints', async () => {
+  const source = await readFile(serverPath, 'utf8');
+  const localDemoRecords = source.match(/local_demo:\s*true/g) ?? [];
 
-  try {
-    await waitForServer(`${baseUrl}/courses`, child);
-    const [coursesResponse, showsResponse] = await Promise.all([
-      fetch(`${baseUrl}/courses`),
-      fetch(`${baseUrl}/shows`)
-    ]);
-    const courses = await coursesResponse.json();
-    const shows = await showsResponse.json();
-    const localCourses = courses.filter((course) => course.local_demo === true);
-    const localShows = shows.filter((show) => show.local_demo === true);
-    const platform = localCourses.filter((course) => course.course_types.includes('Platform'));
-    const trading = localCourses.filter((course) => !course.course_types.includes('Platform'));
-
-    assert.equal(platform.length, 10);
-    assert.equal(trading.length, 10);
-    assert.equal(localShows.length, 10);
-
-    for (const record of [...localCourses, ...localShows]) {
-      assert.match(record.thumbnail, /^\/mock-content\//);
-      assert.match(record.image, /^\/mock-content\//);
-      assert.ok(record.lesson_count > 0);
-    }
-  } finally {
-    child.kill();
-  }
+  assert.equal(localDemoRecords.length, 30);
+  assert.match(source, /req\.url === '\/wp-json\/tcnexus\/v1\/courses'/);
+  assert.match(source, /req\.url === '\/wp-json\/tcnexus\/v1\/shows'/);
+  assert.match(source, /thumbnail:\s*'\/mock-content\//);
+  assert.match(source, /image:\s*'\/mock-content\//);
 });

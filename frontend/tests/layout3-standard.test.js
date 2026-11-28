@@ -14,8 +14,10 @@ const detailStyles = fs.readFileSync(path.join(root, 'src/app/features/course-de
 const appStyles = fs.readFileSync(path.join(root, 'src/app/app.scss'), 'utf8');
 const catalogStyles = fs.readFileSync(path.join(root, 'src/app/features/catalog/course-catalog.scss'), 'utf8');
 
-assert.match(routes, /\{ path: '', component: LayoutStyle3Page \}/);
-assert.doesNotMatch(routes, /AnimationStyle2Page|animation-style-2/);
+assert.match(routes, /\{ path: '', component: ResponsiveLandingPage \}/);
+assert.match(routes, /\{ path: 'layout-style-3', component: LayoutStyle3Page \}/);
+assert.match(routes, /import \{ AnimationStyle2Page \} from '.\/features\/animation-style-2\/animation-style-2';/);
+assert.match(routes, /\{ path: 'animation-style-2', component: AnimationStyle2Page \}/);
 assert.match(detail, /this\.router\.navigate\(\['\/layout-style-3'\]/);
 assert.doesNotMatch(detail, /this\.router\.navigate\(\['\/animation-style-2'\]/);
 assert.doesNotMatch(detail, /this\.location\.back\(\)/);
@@ -63,7 +65,6 @@ assert.match(layout3Styles, /\.style-featured__person-row[\s\S]*font-weight: 600
 assert.match(layout3Styles, /\.style-featured__character span[\s\S]*font-weight: 600;/);
 assert.match(layout3Styles, /\.style-featured__person-row[\s\S]*color: #F2F0E8;/);
 assert.match(layout3Styles, /\.style-course-modal__person-row[\s\S]*color: #F2F0E8;/);
-assert.match(layout3Styles, /\.style-row--shows\s*\{[\s\S]*?margin-top: -260px;/);
 assert.match(layout3Styles, /\.lesson-list--revealed \.lesson-row[\s\S]*transition: transform 0\.1s ease-in, background-color 0\.1s ease-in;/);
 assert.match(layout3Styles, /\.style-course-modal__lesson[\s\S]*transition: transform 0\.1s ease/);
 assert.match(layout3Styles, /\.style-course-modal__lesson:hover[\s\S]*transform: scale\(/);

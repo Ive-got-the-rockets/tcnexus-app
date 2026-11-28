@@ -8,8 +8,8 @@ const livePlayer = fs.readFileSync(path.join(root, 'src/app/features/live-player
 
 assert.match(
   mockServer,
-  /fetch\(`\$\{LOCAL_WORDPRESS_API_BASE\}\/courses\/\$\{detailMatch\[1\]\}`\)/,
-  'published Show detail requests must be forwarded to local WordPress before using fixtures'
+  /const course = \[\.\.\.courses, \.\.\.shows\]\.find\(\(c\) => c\.id === Number\(detailMatch\[1\]\)\)/,
+  'the local mock must resolve published Show detail requests from its catalog'
 );
 assert.match(
   livePlayer,

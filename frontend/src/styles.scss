@@ -51,6 +51,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Global footer contract: every routed page uses this one 68px footer row. */
+footer.site-footer {
+  box-sizing: border-box !important;
+  height: 68px !important;
+  min-height: 68px !important;
+  max-height: 68px !important;
+  block-size: 68px !important;
+  min-block-size: 68px !important;
+  max-block-size: 68px !important;
+  flex: 0 0 68px !important;
+  overflow: hidden !important;
+}
+
 /* Barlow is the site's unified typeface. Keep this at the global layer so
    component-specific legacy font declarations cannot reintroduce mixed type. */
 body * {
@@ -448,7 +461,8 @@ button {
 
 .player-wrap .tcn-progress {
   position: absolute;
-  bottom: 0;
+  /* Reserve the bottom control row for the Trade Cheetah control label. */
+  bottom: 34px;
   left: 20px;
   right: 20px;
   transform: translateY(0);
@@ -535,7 +549,7 @@ button {
   .player-wrap .tcn-progress {
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: 34px;
     height: 4px;
     transform: none;
   }

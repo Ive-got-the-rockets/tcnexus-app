@@ -91,38 +91,28 @@ describe('isFinalFreeLesson', () => {
 });
 
 describe('normalizeRegistrationSettings', () => {
-  it('provides independent paid-member popup defaults and preserves paid-member copy', () => {
+  it('normalizes registration copy and its media', () => {
     const settings = normalizeRegistrationSettings({
-      paid_member: {
-        heading: 'Become a paid member',
-        message: 'Unlock every lesson.',
+      registration: {
+        heading: 'Register now',
+        message: 'Keep watching.',
         button_label: 'Join now',
+        media: { type: 'image', url: 'register.jpg', alt: 'Register' },
       },
     } as never);
 
-    expect(settings.paid_member.heading).toBe('Become a paid member');
-    expect(settings.paid_member.message).toBe('Unlock every lesson.');
-    expect(settings.paid_member.button_label).toBe('Join now');
-    expect(settings.paid_member.media).toEqual({ type: 'none', url: '', alt: '' });
-  });
-
-  it('keeps media settings independent for each popup', () => {
-    const settings = normalizeRegistrationSettings({
-      registration: { media: { type: 'image', url: 'register.jpg', alt: 'Register' } },
-      final_free: { media: { type: 'video', url: 'final.mp4', alt: '' } },
-    } as never);
-
+    expect(settings.registration.heading).toBe('Register now');
+    expect(settings.registration.message).toBe('Keep watching.');
+    expect(settings.registration.button_label).toBe('Join now');
     expect(settings.registration.media).toEqual({ type: 'image', url: 'register.jpg', alt: 'Register' });
-    expect(settings.final_free.media).toEqual({ type: 'video', url: 'final.mp4', alt: '' });
   });
 
-  it('uses legacy shared media for both popups when no per-popup media exists', () => {
+  it('uses legacy shared media for registration when no registration media exists', () => {
     const settings = normalizeRegistrationSettings({
       media: { type: 'image', url: 'legacy.jpg', alt: 'Legacy' },
     } as never);
 
     expect(settings.registration.media).toEqual({ type: 'image', url: 'legacy.jpg', alt: 'Legacy' });
-    expect(settings.final_free.media).toEqual({ type: 'image', url: 'legacy.jpg', alt: 'Legacy' });
   });
 });
 
@@ -167,7 +157,7 @@ describe('paid membership pricing', () => {
     expect(settings.save_percent).toBe(100);
     expect(settings.tiers[0].monthly_price).toBe(0);
     expect(settings.tiers[0].bullets).toEqual(['Core access']);
-    expect(settings.tiers[1].bullets.length).toBeGreaterThan(0);
+    expect(settings.tiers).toHaveLength(1);
   });
 
   it('preserves tier visibility while keeping omitted visibility enabled', () => {

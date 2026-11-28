@@ -30,8 +30,39 @@ assert.match(template, /coursePreviewLevelOptions\(detail\)[\s\S]*?coursePreview
 assert.match(component, /coursePreviewLessons\(detail: CourseDetail\): Lesson\[\]/, 'Modal lesson rows must be derived from the selected level.');
 assert.match(styles, /\.style-course-modal__heading-trigger:hover[\s\S]*?background:\s*#fff;[\s\S]*?color:\s*#33373D;/, 'Modal level selector must use the single-page active treatment.');
 assert.match(styles, /\.style-card__meta-primary,\s*\.style-card__meta-levels\s*\{[\s\S]*?flex-wrap:\s*wrap;/, 'Expanded-card metadata must wrap multiple level badges.');
+assert.match(styles, /--card-radius:\s*11px;/, 'Carousel cards must share the requested 11px corner radius.');
+assert.equal((styles.match(/\.style-card:has\(\.style-card__art:hover, \.style-card__details:hover\) \.style-card__meta\s*\{\s*transform: scale\(0\.7634\);/g) ?? []).length, 2,
+  'Expanded-card badge groups must be 10 percent larger in each shared expansion rule.');
 assert.match(styles, /\.style-card__meta\s*\{[\s\S]*?flex-direction:\s*column;[\s\S]*?gap:\s*12px;[\s\S]*?margin-top:\s*3px;/, 'Expanded-card metadata must use the requested spacing between the button and metadata rows.');
 assert.match(template, /class="style-card__meta-levels"[\s\S]*?style-card__level-badge/, 'Expanded-card level badges must occupy their own row.');
+assert.equal((template.match(/class="style-card__description"/g) ?? []).length, 5,
+  'Every non-magazine carousel card type must place its description beneath the metadata badges.');
+assert.match(styles, /\.style-card__description\s*\{[\s\S]*?order:\s*4;/,
+  'The expanded-card description must follow the badge group in layout order.');
+assert.match(component, /readonly cardDescriptionExpanded = signal<ReadonlySet<string \| number>>\(new Set\(\)\);/,
+  'Expanded cards must retain their own Read More state.');
+assert.equal((template.match(/shortDescription\(/g) ?? []).length, 6,
+  'Each non-magazine carousel description must use the featured slider word limit.');
+assert.equal((template.match(/descriptionNeedsMore\(/g) ?? []).length, 6,
+  'Long carousel descriptions must expose a Read More control.');
+assert.equal((template.match(/>Read More<\/button>/g) ?? []).length, 6,
+  'Each non-magazine carousel must render its Read More action without affecting Magazine covers.');
+assert.equal((template.match(/class="style-card__read-more style-featured__meta-badge"/g) ?? []).length, 5,
+  'Every collapsed expanded-card description must carry the featured slider Read More treatment.');
+assert.doesNotMatch(template, /class="style-card__read-more style-featured__meta-badge"[^>]*>Less<\/button>/,
+  'Expanded cards must not render a Less control; leaving the card closes its details.');
+assert.match(styles, /\.style-card__read-more\s*\{[\s\S]*?display:\s*block;[\s\S]*?border:\s*1px solid color-mix\(in srgb, var\(--muted\) 40%, transparent\);[\s\S]*?font-family:\s*var\(--font-mono\);[\s\S]*?font-size:\s*0\.625rem;[\s\S]*?text-transform:\s*uppercase;/,
+  'Expanded-card Read More controls must match the featured slider treatment.');
+assert.match(styles, /\.style-card:has\(\.style-card__art:hover, \.style-card__details:hover\) \.style-card__details\s*\{[\s\S]*?padding:\s*11px 11px 20px;/,
+  'The expanded-card panel itself must reserve a visible 20px inset below its final content.');
+assert.match(styles, /\.style-card:has\(\.style-card__art:hover, \.style-card__details:hover\) \.style-card__details\s*\{[^}]*max-height:\s*none;/,
+  'The expanded panel must take its natural height immediately so its background and bottom clearance never lag behind the visible description.');
+assert.match(styles, /\.style-card__description\s*\{[\s\S]*?padding-bottom:\s*0;/,
+  'The description must not consume the panel inset; the panel owns the consistent 15px bottom gap.');
+assert.match(styles, /\.style-card__details\s*\{[^}]*position:\s*absolute;[^}]*top:\s*100%;[^}]*right:\s*0;[^}]*left:\s*0;/,
+  'Expanded details must overlay the next carousel instead of increasing the card row height.');
+assert.match(styles, /--carousel-expanded-space:\s*335px;/,
+  'The scroll track must reserve enough vertical stage for a 130 percent expanded card, its full preview, Read More control, and 20px bottom gap without clipping the panel edge.');
 assert.doesNotMatch(template, /style-card__meta-level"[\s\S]*?style-card__level-badge/, 'Expanded-card level badges must not retain the old separator wrapper.');
 
 console.log('card detail controls contract passes');

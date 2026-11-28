@@ -1,0 +1,65 @@
+:host { display: block; }
+
+.membership-checkout {
+  --checkout-cream: #fff1d8;
+  --checkout-line: rgba(255, 241, 216, .15);
+  --checkout-muted: rgba(255, 241, 216, .55);
+  --checkout-lime: #c6ff43;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 450px;
+  min-height: 100svh;
+  color: var(--checkout-cream);
+  font-family: var(--font-body);
+}
+
+.membership-checkout__sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.membership-checkout__flow { min-width: 0; padding: 20px clamp(32px, 9vw, 96px) 64px; }
+.membership-checkout__back { display: inline-block; margin-top: 120px; margin-bottom: 4px; color: #00cce6; font-size: 10px; font-weight: 700; letter-spacing: .32em; opacity: .75; text-decoration: none; text-transform: uppercase; transition: opacity .2s ease; }
+.membership-checkout__back:hover, .membership-checkout__back:focus-visible { color: #00cce6; opacity: 1; outline: none; }
+.membership-checkout__section { padding: 40px 0; border-top: 1px solid rgba(240, 238, 234, .6); }
+.membership-checkout__section--first { border-top: 0; }
+.membership-checkout h2 { margin: 0 0 30px; color: #f0eeea; font-size: 64px; font-weight: 400; letter-spacing: -.04em; line-height: 1; }
+.membership-checkout__review-row { display: flex; align-items: end; justify-content: space-between; gap: 32px; padding-bottom: 22px; }
+.membership-checkout__review-row h3 { margin: 0; font-size: 20px; font-weight: 700; }
+.membership-checkout__review-row h3 { color: #f0eeea; }
+.membership-checkout__review-row h3 + p, .membership-checkout__review-row > p { margin: 7px 0 0; }
+.membership-checkout__review-row h3 + p, .membership-checkout__muted, .membership-checkout__payment-copy { color: var(--checkout-muted); font-size: 13px; line-height: 1.55; }
+.membership-checkout__review-row h3 + p { color: #f0eeea; font-size: 16px; }
+.membership-checkout__review-row > p { flex: none; color: #f0eeea; font-size: 25px; font-weight: 700; white-space: nowrap; }
+.membership-checkout__review-row > p span { margin-left: 4px; color: #f0eeea; font-size: 16px; font-weight: 400; }
+.membership-checkout__field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 27px 24px; }
+.membership-checkout__field-grid label { display: grid; gap: 12px; color: #f0eeea; font-size: 10px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; }
+.membership-checkout input { box-sizing: border-box; width: 100%; height: 40px; border: 0; border-bottom: 1px solid rgba(255, 241, 216, .15); border-radius: 0; background: transparent; color: #f0eeea; font: inherit; font-size: 16px; font-weight: 400; padding: 0 0 8px; }
+.membership-checkout input::placeholder { color: #f0eeea; font-weight: 300; opacity: .6; }
+.membership-checkout input:focus { border-color: var(--checkout-lime); outline: none; }
+.membership-checkout__payment-copy { margin: -14px 0 28px; }
+.membership-checkout__payment-placeholder { display: grid; gap: 7px; padding: 19px 0; border-top: 1px solid var(--checkout-line); border-bottom: 1px solid var(--checkout-line); color: var(--checkout-muted); font-size: 13px; }
+.membership-checkout__payment-placeholder strong { color: var(--checkout-cream); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.membership-checkout__save-card { display: inline-flex; align-items: center; gap: 10px; margin-top: 20px; color: var(--checkout-muted); font-size: 12px; }
+.membership-checkout__save-card input { width: 15px; height: 15px; accent-color: var(--checkout-lime); }
+
+.membership-checkout__summary { position: sticky; top: 0; display: flex; min-height: 100svh; box-sizing: border-box; flex-direction: column; justify-content: space-between; border-left: 1px solid var(--checkout-line); padding: 96px 48px 48px; background: transparent; color: #f0eeea; }
+.membership-checkout__summary-label { margin: 0; color: #f0eeea; font-size: 10px; font-weight: 700; letter-spacing: .45em; text-transform: uppercase; }
+.membership-checkout__totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 40px 0 0; color: #f0eeea; font-size: 10px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; }
+.membership-checkout__totals div { display: contents; }
+.membership-checkout__totals dd { margin: 0; color: #f0eeea; text-align: right; }
+.membership-checkout__total { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-top: 34px; padding-top: 30px; border-top: 1px solid rgba(255, 241, 216, .2); }
+.membership-checkout__total p { margin: 0 0 7px; color: #f0eeea; font-size: 10px; font-weight: 700; letter-spacing: .35em; text-transform: uppercase; }
+.membership-checkout__total strong { color: #f0eeea; font-family: var(--font-body); font-size: clamp(40px, 4vw, 60px); font-weight: 400; letter-spacing: -.06em; line-height: .84; }
+.membership-checkout__summary-action { text-align: center; }
+.membership-checkout__summary-action button { width: 100%; min-height: 52px; border: 1px solid rgba(255, 241, 216, .3); border-radius: 0; background: transparent; color: #f0eeea; font: inherit; font-size: 20px; font-weight: 700; letter-spacing: .3em; opacity: 1; text-transform: uppercase; cursor: not-allowed; }
+.membership-checkout__summary-action p { margin: 15px 0 0; color: #f0eeea; font-size: 11px; }
+.membership-checkout__summary .membership-checkout__muted { color: #f0eeea; }
+
+@media (max-width: 900px) {
+  .membership-checkout { grid-template-columns: 1fr; }
+  .membership-checkout__flow { padding: 20px 24px 32px; }
+  .membership-checkout__summary { position: static; min-height: auto; gap: 64px; border-top: 1px solid var(--checkout-line); border-left: 0; padding: 42px 24px 32px; }
+}
+
+@media (max-width: 540px) {
+  .membership-checkout h2 { font-size: 42px; }
+  .membership-checkout__field-grid { grid-template-columns: 1fr; }
+  .membership-checkout__field-grid > span { display: none; }
+  .membership-checkout__review-row { align-items: start; flex-direction: column; gap: 16px; }
+}

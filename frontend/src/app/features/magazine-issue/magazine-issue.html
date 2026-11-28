@@ -1,0 +1,43 @@
+@if (issueData(); as issue) {
+<main class="magazine-issue">
+  <section class="magazine-issue__hero" [style.background-image]="'url(' + issue.hero + ')'">
+    <div class="magazine-issue__scrim" aria-hidden="true"></div>
+    <div class="magazine-issue__content">
+      <a class="magazine-issue__back" routerLink="/" fragment="magazine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>Back to Magazine</a>
+      <p class="magazine-issue__eyebrow">Issue {{ issue.number }} · {{ issue.season }}</p>
+      <img class="magazine-issue__title-image" [src]="issue.pageTitleImage || issue.titleImage" [alt]="issue.title">
+      <div class="magazine-issue__description" [innerHTML]="issue.content"></div>
+      @if (issue.authors.length) {
+        <section class="magazine-issue__authors" aria-label="Authors">
+          <p class="magazine-issue__author-heading">Author</p>
+          @for (author of issue.authors; track author.id) {
+            <div class="magazine-issue__author">
+              @if (author.image) { <img class="magazine-issue__author-image" [src]="author.image" [alt]="author.name"> } @else { <span class="magazine-issue__author-image magazine-issue__author-image--fallback" aria-hidden="true">{{ author.firstName.slice(0, 1) }}{{ author.lastName.slice(0, 1) }}</span> }
+              <p class="magazine-issue__author-name"><span>{{ author.firstName }}</span>@if (author.lastName) { <span>{{ author.lastName }}</span> }</p>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  </section>
+
+  <section class="magazine-issue__body" aria-labelledby="magazine-articles-title">
+    <h2 id="magazine-articles-title">Articles</h2>
+    <ol class="magazine-issue__articles">
+      @for (article of issue.articles; track article.id) {
+        <li><button type="button" class="magazine-issue__article" [class.magazine-issue__article--selected]="selectedArticle()?.id === article.id" [attr.aria-expanded]="selectedArticle()?.id === article.id" (click)="selectArticle(article)"><span class="magazine-issue__article-number">{{ article.number }}</span><img [src]="article.image || issue.hero" alt=""><span class="magazine-issue__article-copy"><strong>{{ article.title }}</strong>@if (article.subtitle) { <small class="magazine-issue__article-list-subtitle">{{ article.subtitle }}</small> }<small class="magazine-issue__article-list-excerpt">{{ article.excerpt }}</small></span><span class="magazine-issue__article-meta-rail"><small class="magazine-issue__article-reading-time">Approx. Reading time: {{ article.readingTime }}</small><small class="magazine-issue__article-list-author">Author: {{ article.author }}</small></span></button>
+        </li>
+      }
+    </ol>
+  </section>
+  @if (selectedArticle(); as article) {
+    <div class="magazine-issue__article-modal" role="dialog" aria-modal="true" [attr.aria-label]="article.title" (click)="closeArticle()">
+      <article class="magazine-issue__article-sheet" (click)="$event.stopPropagation()">
+        <button type="button" class="magazine-issue__article-close" (click)="closeArticle()" aria-label="Close article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button>
+        <div class="magazine-issue__article-hero-media"><img class="magazine-issue__article-modal-hero" [src]="article.image || issue.hero" [alt]="article.title"><div class="magazine-issue__article-hero-fade" aria-hidden="true"></div><div class="magazine-issue__article-hero-copy"><h1>{{ article.title }}</h1>@if (article.subtitle) { <p class="magazine-issue__article-subtitle">{{ article.subtitle }}</p> }<p class="magazine-issue__article-meta">Author: {{ article.author }}</p></div></div>
+        <div class="magazine-issue__article-sheet-content"><div class="magazine-issue__article-body" [innerHTML]="article.content"></div></div>
+      </article>
+    </div>
+  }
+</main>
+} @else { <main class="magazine-issue"><p role="status">{{ loading() ? 'Loading issue…' : 'Issue unavailable.' }}</p><a routerLink="/">Back to Magazine</a></main> }

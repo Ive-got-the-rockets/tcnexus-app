@@ -25,18 +25,6 @@
       <button
         type="button"
         class="mobile-layout-1__action"
-        data-mobile-control="calendar"
-        aria-label="Schedule"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4" y="5.5" width="16" height="14" rx="2"></rect>
-          <path d="M8 3.5v4M16 3.5v4M4 9.5h16M10 13l4 2.5-4 2.5z"></path>
-        </svg>
-      </button>
-
-      <button
-        type="button"
-        class="mobile-layout-1__action"
         data-mobile-control="cart"
         aria-label="Cart"
       >
@@ -67,8 +55,9 @@
       <a routerLink="/" (click)="closeMenu()">Home</a>
       <a routerLink="/trading-courses" (click)="closeMenu()">Trading Courses</a>
       <a routerLink="/platform-courses" (click)="closeMenu()">Platform Courses</a>
+      <a routerLink="/magazine" (click)="closeMenu()">Magazine</a>
       <a routerLink="/shows" (click)="closeMenu()">Shows</a>
-      <span>Store</span>
+      <a href="https://store.tcnexus.tv/" target="_blank" rel="noopener noreferrer" (click)="closeMenu()">Store</a>
     </nav>
   }
 

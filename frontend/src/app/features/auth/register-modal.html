@@ -1,8 +1,8 @@
 @if (authModal.isOpen()) {
   <div class="auth-modal-overlay" (click)="close()">
-    <div class="auth-modal" [style]="popupStyles()" [class.auth-modal--registration]="authModal.mode() === 'register'" [class.auth-modal--paid]="authModal.mode() === 'paid'" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Membership">
+    <div class="auth-modal" [style]="popupStyles()" [class.auth-modal--registration]="authModal.mode() === 'register'" [class.auth-modal--login]="authModal.mode() === 'login'" [class.auth-modal--paid]="authModal.mode() === 'paid'" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Membership">
       @if (authModal.mode() !== 'paid') {
-        <button type="button" class="auth-modal__close" aria-label="Close" (click)="close()">
+        <button type="button" class="auth-modal__close" [class.auth-modal__close--login]="authModal.mode() === 'login'" aria-label="Close" (click)="close()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
@@ -21,7 +21,7 @@
           <h2 class="registration-title">{{ copy('heading') }}</h2>
           <p class="registration-reassurance">{{ copy('reassurance') }}</p>
           <p class="registration-intro">{{ copy('intro') }}</p>
-          <form class="registration-form" [attr.novalidate]="animationTestMode ? '' : null" (submit)="revealMembership($event)">
+          <form class="registration-form" (submit)="revealMembership($event)">
             <input id="registration-name" name="name" type="text" autocomplete="name" required aria-label="Name" [placeholder]="copy('name')" class="auth-modal__input" [disabled]="status() !== 'idle' && status() !== 'error'" />
             <input #emailInput id="registration-email" name="email" type="email" autocomplete="email" required aria-label="Email" [placeholder]="copy('email')" class="auth-modal__input" [disabled]="status() !== 'idle' && status() !== 'error'" />
             <p class="registration-curiosity">{{ copy('curious') }}</p>
@@ -54,10 +54,18 @@
       } @else if (authModal.mode() === 'paid') {
         @let pricing = settings().pricing;
         <section class="auth-modal__paid-card">
-          <button type="button" class="auth-modal__close" [attr.aria-label]="pricing.close_label" (click)="close()">{{ pricing.close_label }}</button>
+          <button type="button" class="auth-modal__close" [attr.aria-label]="pricing.close_label" (click)="close()"><span class="auth-modal__close-glyph">{{ pricing.close_label }}</span></button>
           <div class="auth-modal__paid-heading">
             <div><h2 class="auth-modal__title">{{ pricing.heading }}</h2><p class="auth-modal__text">{{ pricing.message }}</p></div>
-            <div class="auth-modal__billing"><button type="button" [class.active]="!annualBilling()" (click)="setBilling(false)">Monthly</button><button type="button" [class.active]="annualBilling()" (click)="setBilling(true)">Annual <span [class.auth-modal__save-active]="annualBilling()">SAVE {{ pricing.save_percent }}%</span></button></div>
+          </div>
+          <div class="auth-modal__billing-wrap">
+            <div class="auth-modal__billing" aria-label="Membership period">
+              <button type="button" [class.active]="billingPeriodMonths() === 1" [attr.aria-pressed]="billingPeriodMonths() === 1" (click)="setBilling(false)">Monthly</button>
+              <button type="button" [class.active]="billingPeriodMonths() === 3" [attr.aria-pressed]="billingPeriodMonths() === 3" (click)="setBillingPeriod(3)">3 Months</button>
+              <button type="button" [class.active]="billingPeriodMonths() === 6" [attr.aria-pressed]="billingPeriodMonths() === 6" (click)="setBillingPeriod(6)">6 Months</button>
+              <button type="button" [class.active]="billingPeriodMonths() === 9" [attr.aria-pressed]="billingPeriodMonths() === 9" (click)="setBillingPeriod(9)">9 Months</button>
+              <button type="button" [class.active]="annualBilling()" [attr.aria-pressed]="annualBilling()" (click)="setBilling(true)">Annual <span [class.auth-modal__save-active]="annualBilling()">SAVE {{ pricing.save_percent }}%</span></button>
+            </div>
           </div>
           <div class="auth-modal__paid-grid">
             @for (tier of pricing.tiers; track tier.name; let i = $index) {
@@ -65,11 +73,12 @@
                 <article class="auth-modal__paid-tier" [class.auth-modal__paid-tier--featured]="tier.featured">
                   @if (tier.featured) { <span class="auth-modal__paid-badge">Most popular</span> }
                   <h3>{{ tier.name }}</h3><p class="auth-modal__paid-description">{{ tier.description }}</p>
-                  <div class="auth-modal__paid-price">@for (symbol of [pricing.currency]; track symbol + '-' + priceVersion()) {<span class="auth-modal__price-symbol">{{ symbol }}</span>}@for (digit of priceDigits(tier.monthly_price); track digit + '-' + priceVersion(); let digitIndex = $index) {<span class="auth-modal__price-digit" [class.auth-modal__price-digit--first]="digitIndex === 0" [class.auth-modal__price-digit--second]="digitIndex === 1" [style.animation-delay.ms]="digitIndex * 300">{{ digit }}</span>}<small>/ month</small></div>
-                  @if ((!annualBilling() && pricing.show_monthly_year_total) || (annualBilling() && pricing.show_annual_year_total)) { <p class="auth-modal__annual-total">{{ pricing.currency }}{{ yearlyTotal(tier.monthly_price) }} paid per year</p> }
-                  @if (annualBilling()) { <p class="auth-modal__paid-note">Billed annually · save {{ pricing.save_percent }}%</p> }
+                  <div class="auth-modal__paid-price" aria-live="polite" [attr.aria-label]="pricing.currency + tierPrice(tier.monthly_price) + ' every ' + billingIntervalLabel()"><span class="auth-modal__price-symbol">{{ pricing.currency }}</span>@for (digit of priceDigits(tier.monthly_price); track $index) {<span class="auth-modal__price-digit-window" aria-hidden="true">@for (displayDigit of [digit]; track displayDigit + '-' + priceVersion()) {<span class="auth-modal__price-digit" animate.enter="auth-modal__price-digit--enter" animate.leave="auth-modal__price-digit--leave">{{ displayDigit }}</span>}</span>}<small>/ {{ billingIntervalLabel() }}</small></div>
+                  @if (billingPeriodMonths() === 1 && pricing.show_monthly_year_total) { <p class="auth-modal__annual-total">{{ pricing.currency }}{{ monthlyYearTotal(tier.monthly_price) }} paid per year</p> }
+                  @if (billingPeriodMonths() === 12 && pricing.show_annual_year_total) { <p class="auth-modal__annual-total">{{ pricing.currency }}{{ annualYearTotal(tier.monthly_price) }} paid per year</p> }
+                  @if (billingPeriodMonths() > 1) { <p class="auth-modal__paid-note">Billed every {{ billingIntervalLabel() }} · save {{ selectedPeriodDiscount() }}%</p> }
                   <ul>@for (bullet of tier.bullets; track bullet) {<li>{{ bullet }}</li>}</ul>
-                  <button type="button" class="auth-modal__submit auth-modal__paid-button">{{ tier.button_label }}</button>
+                  <button type="button" class="auth-modal__submit auth-modal__paid-button" (click)="openCheckout(tier)">{{ tier.button_label }}</button>
                 </article>
               }
             }
@@ -101,7 +110,7 @@
           @if (status() === 'error') {
             <p class="auth-modal__error">{{ errorMessage() }}</p>
           }
-          <button type="submit" class="auth-modal__submit" [disabled]="status() === 'submitting'">
+          <button type="submit" class="auth-modal__submit auth-modal__login-submit" [disabled]="status() === 'submitting'">
             {{ status() === 'submitting' ? 'Logging in…' : 'Log In' }}
           </button>
         </form>

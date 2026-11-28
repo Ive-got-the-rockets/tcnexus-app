@@ -1,0 +1,51 @@
+<main class="membership-checkout" aria-labelledby="checkout-title">
+  <h1 id="checkout-title" class="membership-checkout__sr-only">Membership checkout</h1>
+
+  <section class="membership-checkout__flow">
+    <a routerLink="/" class="membership-checkout__back">← Back to TC Nexus</a>
+    <section class="membership-checkout__section membership-checkout__section--first" aria-labelledby="review-title">
+      <h2 id="review-title">Membership review</h2>
+      @if (selectedPlan(); as plan) {
+        <div class="membership-checkout__review-row">
+          <div><h3>{{ plan.name }}</h3><p>{{ plan.description }}</p></div>
+          <p>{{ settings().pricing.currency }}{{ billedToday() }}<span>/ {{ billingPeriodMonths() === 1 ? 'month' : billingPeriodMonths() + ' months' }}</span></p>
+        </div>
+      } @else { <p class="membership-checkout__muted">No membership plan is currently available.</p> }
+    </section>
+
+    <form class="membership-checkout__form">
+      <section class="membership-checkout__section" aria-labelledby="account-title">
+        <h2 id="account-title">Account details</h2>
+        <div class="membership-checkout__field-grid">
+          <label>Email address<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required /></label>
+          <span aria-hidden="true"></span>
+          <label>First name<input type="text" name="firstName" autocomplete="given-name" placeholder="First name" required /></label>
+          <label>Last name<input type="text" name="lastName" autocomplete="family-name" placeholder="Last name" required /></label>
+        </div>
+      </section>
+
+      <section class="membership-checkout__section" aria-labelledby="payment-title">
+        <h2 id="payment-title">Payment</h2>
+        <p class="membership-checkout__payment-copy">Payment will be processed securely by Stripe.</p>
+        <div class="membership-checkout__payment-placeholder" role="status">
+          <strong>Stripe Payment Element</strong><span>Payment setup will be available once Stripe is connected.</span>
+        </div>
+        <label class="membership-checkout__save-card"><input type="checkbox" disabled /><span>Save this card for next time</span></label>
+      </section>
+    </form>
+  </section>
+
+  <aside class="membership-checkout__summary" aria-label="Selected membership order summary">
+    <div>
+      <p class="membership-checkout__summary-label">Order summary</p>
+      @if (selectedPlan(); as plan) {
+        <dl class="membership-checkout__totals">
+          <div><dt>Membership</dt><dd>{{ billingLabel() }}</dd></div>
+          @if (billingPeriodMonths() > 1) { <div><dt>Period saving</dt><dd>Save {{ selectedPeriodDiscount() }}%</dd></div> }
+        </dl>
+        <div class="membership-checkout__total"><p>Due today</p><strong>{{ settings().pricing.currency }}{{ billedToday() }}</strong></div>
+      } @else { <p class="membership-checkout__muted">Select a membership to continue.</p> }
+    </div>
+    <div class="membership-checkout__summary-action"><button type="button" disabled>Pay {{ settings().pricing.currency }}{{ billedToday() }}</button><p>Stripe payment setup is required before payment can be completed.</p></div>
+  </aside>
+</main>

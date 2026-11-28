@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, Subject, catchError, map, of, shareReplay, startWith, switchMap, tap, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { AccessCheckResult, RegisterResult, RegistrationSettings } from './models';
@@ -10,6 +10,7 @@ import { VisitorService } from './visitor.service';
 @Injectable({ providedIn: 'root' })
 export class AccessService {
   private readonly baseUrl = environment.apiBaseUrl;
+  private readonly registrationSettingsRefresh$ = new Subject<void>();
   readonly registrationSettings$: Observable<RegistrationSettings>;
 
   constructor(
@@ -21,14 +22,20 @@ export class AccessService {
     };
     window.addEventListener('tcnexus-token-changed', onTokenChanged);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('tcnexus-token-changed', onTokenChanged));
-    this.registrationSettings$ = this.http
-      .get<RegistrationSettings>(`${this.baseUrl}/registration-settings`)
-      .pipe(
+    this.registrationSettings$ = this.registrationSettingsRefresh$.pipe(
+      startWith(undefined),
+      switchMap(() => this.http.get<RegistrationSettings>(`${this.baseUrl}/registration-settings`).pipe(
         map((settings) => normalizeRegistrationSettings(settings)),
         // Settings are public configuration; a failed request should never make auth unusable.
         catchError(() => of(DEFAULT_REGISTRATION_SETTINGS)),
-        shareReplay({ bufferSize: 1, refCount: true }),
-      );
+      )),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
+  }
+
+  /** Fetch the latest public popup configuration when a modal is opened. */
+  refreshRegistrationSettings(): void {
+    this.registrationSettingsRefresh$.next();
   }
 
   checkAccess(lessonId: number): Observable<AccessCheckResult> {

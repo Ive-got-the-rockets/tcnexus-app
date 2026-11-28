@@ -30,3 +30,7 @@ test('header calculates one active menu item for every visible-header route', ()
 test('navigation restores the header after a route change', () => {
   assert.match(component, /this\.headerHidden\.set\(false\)/);
 });
+
+test('Store opens the external TC Nexus store in a new tab', () => {
+  assert.match(template, /<a class="site-header__nav-link" href="https:\/\/store\.tcnexus\.tv\/" target="_blank" rel="noopener noreferrer">Store<\/a>/);
+});
