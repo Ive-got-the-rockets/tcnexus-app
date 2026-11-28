@@ -775,11 +775,11 @@
         <div class="magazine-carousel__track" role="list" aria-label="The Magazine Issues">
           @for (issue of magazineIssues(); track issue.id) {
             <article class="magazine-card" [class]="'magazine-card magazine-card--' + issue.accent + (issue.staticImage ? ' magazine-card--with-artwork' : '')" role="listitem" [attr.tabindex]="issue.route ? 0 : null" [attr.aria-label]="'Magazine issue ' + issue.number + ': ' + issue.title" (click)="openMagazineIssue(issue)" (keydown.enter)="openMagazineIssue(issue)">
-              @if (issue.staticImage && issue.expandedImage && issue.titleImage && issue.description) {
-                <img class="magazine-card__image magazine-card__image--static" [src]="issue.staticImage" [alt]="issue.title + ' magazine cover'">
-                <img class="magazine-card__image magazine-card__image--expanded" [src]="issue.expandedImage" alt="">
+              @if (issue.description) {
+                @if (issue.staticImage) { <img class="magazine-card__image magazine-card__image--static" [src]="issue.staticImage" [alt]="issue.title + ' magazine cover'"> }
+                @if (issue.expandedImage) { <img class="magazine-card__image magazine-card__image--expanded" [src]="issue.expandedImage" alt=""> }
                 <div class="magazine-card__expanded-content">
-                  <img class="magazine-card__title-image" [src]="issue.titleImage" [alt]="issue.title">
+                  @if (issue.titleImage) { <img class="magazine-card__title-image" [src]="issue.titleImage" [alt]="issue.title"> } @else { <h3 class="magazine-card__expanded-title">{{ issue.title }}</h3> }
                   <div class="magazine-card__description" [innerHTML]="issue.cardDescription || issue.description"></div>
                   <button type="button" class="magazine-card__view" aria-label="View Crowd Strike" (click)="openMagazineIssue(issue, $event)">View</button>
                 </div>

@@ -37,6 +37,8 @@ assert.match(template, /magazine-card__description[\s\S]*?magazine-card__view[\s
   'expanded Crowd Strike artwork must include its insert and View button');
 assert.match(template, /class="magazine-card__description"\s*\[innerHTML\]="issue\.cardDescription \|\| issue\.description"/,
   'expanded Magazine cards must render the backend Description rich text so editor bullets are retained');
+assert.match(template, /@if \(issue\.description\) \{[\s\S]*?@if \(issue\.staticImage\)[\s\S]*?@if \(issue\.expandedImage\)/,
+  'an Issue Description must render in the expanded card even when local artwork has not been selected');
 assert.match(styles, /\.magazine-card\s*\{[\s\S]*?width:\s*280px;[\s\S]*?height:\s*420px;/,
   'magazine covers must retain the requested 280 by 420 dimensions');
 assert.match(styles, /\.magazine-carousel__track\s*\{[\s\S]*?gap:\s*var\(--card-gap\);/,

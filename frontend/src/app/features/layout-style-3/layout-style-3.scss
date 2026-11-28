@@ -1572,6 +1572,13 @@
   object-position: left center;
 }
 
+.magazine-card__expanded-title {
+  max-width: 350px;
+  margin: 0 0 12px;
+  color: #fff;
+  font: 700 24px/1 var(--font-ui);
+}
+
 .magazine-card__view {
   margin-top: 13px;
   width: 86px;
