@@ -49,8 +49,10 @@ assert.match(styles, /\.magazine-card:hover\s+\.magazine-card__image--expanded\s
   'the supplied expanded artwork must replace the static cover on hover');
 assert.match(styles, /\.magazine-card__description\s*\{[\s\S]*?max-width:\s*350px;/,
   'the expanded Crowd Strike insert must stop at the marked 350px boundary');
-assert.match(styles, /::ng-deep \.magazine-card__description :is\(ul, ol\)\s*\{[\s\S]*?padding-left:[\s\S]*?::ng-deep \.magazine-card__description ul\s*\{\s*list-style:/,
+assert.match(styles, /::ng-deep \.magazine-card__description :is\(ul, ol\)\s*\{[\s\S]*?padding-left:[\s\S]*?::ng-deep \.magazine-card__description ul\s*\{[\s\S]*?list-style:/,
   'expanded Magazine card descriptions must apply list styling outside Angular view encapsulation for editor bullet and numbered lists');
+assert.match(styles, /::ng-deep \.magazine-card__description ul li::before\s*\{[\s\S]*?content:\s*'•';/,
+  'expanded Magazine card descriptions must render an explicit visible bullet marker even when the global list reset removes native markers');
 assert.match(styles, /\.magazine-card__view\s*\{[^}]*?width:\s*86px;[^}]*?min-width:\s*86px;[^}]*?height:\s*40px;/,
   'the Crowd Strike View control must match the featured Play button dimensions');
 assert.match(styles, /\.magazine-card__view\s*\{[^}]*?border-radius:\s*var\(--button-radius\);/,

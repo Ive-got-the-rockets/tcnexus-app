@@ -1552,8 +1552,15 @@
   margin: .45em 0 0;
   padding-left: 1.2em;
 }
-::ng-deep .magazine-card__description ul { list-style: disc; }
+::ng-deep .magazine-card__description ul { padding-left: 0; list-style: none; }
 ::ng-deep .magazine-card__description ol { list-style: decimal; }
+::ng-deep .magazine-card__description ul li { position: relative; padding-left: 13px; }
+::ng-deep .magazine-card__description ul li::before {
+  position: absolute;
+  left: 0;
+  color: currentColor;
+  content: '•';
+}
 ::ng-deep .magazine-card__description li + li { margin-top: .2em; }
 
 .magazine-card__title-image {
