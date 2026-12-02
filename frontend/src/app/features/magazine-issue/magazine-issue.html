@@ -3,7 +3,7 @@
   <section class="magazine-issue__hero" [style.background-image]="'url(' + issue.hero + ')'">
     <div class="magazine-issue__scrim" aria-hidden="true"></div>
     <div class="magazine-issue__content">
-      <a class="magazine-issue__back" routerLink="/" fragment="magazine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>Back to Magazine</a>
+      <a class="magazine-issue__back" routerLink="/" fragment="magazine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>Back Home</a>
       <p class="magazine-issue__eyebrow">Issue {{ issue.number }} · {{ issue.season }}</p>
       <div class="magazine-issue__title-image-frame">
         <img class="magazine-issue__title-image" [src]="issue.pageTitleImage || issue.titleImage" [alt]="issue.title">
