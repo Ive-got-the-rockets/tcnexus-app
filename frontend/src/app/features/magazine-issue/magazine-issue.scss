@@ -7,7 +7,8 @@
 .magazine-issue__back:hover, .magazine-issue__back:focus-visible { opacity: 1; }
 .magazine-issue__back svg { width: 18px; height: 18px; }
 .magazine-issue__eyebrow { margin: 0 0 1rem; color: var(--paper-dim, #a6aaa0); font: 500 .6875rem/1.2 var(--font-mono, monospace); letter-spacing: .1em; text-transform: uppercase; }
-.magazine-issue__title-image { display: block; width: min(500px, 100%); max-height: 82px; object-fit: contain; object-position: left center; }
+.magazine-issue__title-image-frame { display: flex; width: min(600px, 100%); aspect-ratio: 600 / 160; align-items: center; justify-content: flex-start; }
+.magazine-issue__title-image { display: block; max-width: 100%; max-height: 100%; object-fit: contain; object-position: left center; }
 .magazine-issue__description { position: relative; max-width: 35rem; margin: 1.5rem 0 0; padding-bottom: 1.5rem; color: #f7f7f7; font: 300 1rem/1.7 'Barlow', sans-serif; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 .magazine-issue__description::after { position: absolute; bottom: 0; left: 0; width: 60px; height: 1px; background: linear-gradient(90deg, var(--paper-dim, #a6aaa0), transparent); content: ''; opacity: .4; }
 .magazine-issue__authors { margin-top: 1.5rem; }
