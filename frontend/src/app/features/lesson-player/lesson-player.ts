@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { courseForLesson } from './course-lesson-selection';
 import Plyr from 'plyr';
 import { workspaceEntryUrl } from './local-layout-one';
+import { closeDestinationQuery, resumeTimeFromQuery } from './lesson-route-state';
 
 import { AccessService } from '../../core/access.service';
 import { AuthModalService } from '../../core/auth-modal.service';
@@ -308,8 +309,7 @@ export class LessonPlayerPage implements OnDestroy {
       // ?restart=1 (set by the course-detail page's restart-from-beginning
       // button) skips resuming from saved progress for this one navigation.
       const restart = this.route.snapshot.queryParamMap.get('restart') === '1';
-      const resume = Number(this.route.snapshot.queryParamMap.get('resume'));
-      this.requestedResumeTime = Number.isFinite(resume) && resume >= 0 ? resume : null;
+      this.requestedResumeTime = resumeTimeFromQuery(this.route.snapshot.queryParamMap.get('resume'));
       this.loadLesson(courseId, lessonId, restart);
     });
 
@@ -724,7 +724,9 @@ export class LessonPlayerPage implements OnDestroy {
         window.parent.postMessage({ type: 'tc-nexus-close-workspace', videoId: String(lesson.id) }, window.location.origin);
         return;
       }
-      if (course) this.router.navigate(['/courses', course.id]);
+      if (course) this.router.navigate(['/courses', course.id], {
+        queryParams: closeDestinationQuery(this.route.snapshot.queryParamMap.get('level')),
+      });
     });
     return link;
   }

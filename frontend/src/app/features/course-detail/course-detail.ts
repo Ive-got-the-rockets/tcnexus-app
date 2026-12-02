@@ -96,7 +96,7 @@ export class CourseDetailPage implements OnDestroy {
       const course = this.course();
       if (!lesson || !course || this.authModal.isOpen() || !this.visitor.isRegistered()) return;
       this.pendingLesson.set(null);
-      this.router.navigate(['/courses', course.id, 'lessons', lesson.id]);
+      this.router.navigate(['/courses', course.id, 'lessons', lesson.id], { queryParams: this.lessonQueryParams(course) });
     });
 
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -353,7 +353,7 @@ export class CourseDetailPage implements OnDestroy {
     const course = this.course();
     const firstLesson = course ? this.activeLessons(course)[0] : undefined;
     if (!course || !firstLesson) return;
-    this.router.navigate(['/courses', course.id, 'lessons', firstLesson.id], { queryParams: { restart: '1' } });
+    this.router.navigate(['/courses', course.id, 'lessons', firstLesson.id], { queryParams: { ...this.lessonQueryParams(course), restart: '1' } });
   }
 
   protected openTrailer(): void {
@@ -453,9 +453,9 @@ export class CourseDetailPage implements OnDestroy {
 			this.authModal.open('register');
           return;
         }
-        this.router.navigate(['/courses', course.id, 'lessons', lesson.id]);
+        this.router.navigate(['/courses', course.id, 'lessons', lesson.id], { queryParams: this.lessonQueryParams(course) });
       },
-      error: () => this.router.navigate(['/courses', course.id, 'lessons', lesson.id]),
+      error: () => this.router.navigate(['/courses', course.id, 'lessons', lesson.id], { queryParams: this.lessonQueryParams(course) }),
     });
   }
 
@@ -464,7 +464,11 @@ export class CourseDetailPage implements OnDestroy {
     event.stopPropagation();
     const course = this.course();
     if (!course) return;
-    this.router.navigate(['/courses', course.id, 'lessons', lesson.id], { queryParams: { restart: '1' } });
+    this.router.navigate(['/courses', course.id, 'lessons', lesson.id], { queryParams: { ...this.lessonQueryParams(course), restart: '1' } });
+  }
+
+  private lessonQueryParams(course: CourseDetail): Record<string, string> {
+    return this.isShow(course) ? {} : { level: this.selectedLevel() };
   }
 
   /** Client-side heuristic for the lock icon only — see openLesson's comment. */

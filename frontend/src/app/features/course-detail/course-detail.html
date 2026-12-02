@@ -182,6 +182,9 @@
               } @else {
                 {{ lessonListLabel(c) }}
               }
+              @if (!isShow(c)) {
+                <span class="detail__level-status">You are currently viewing {{ selectedLevelLabel(c) }} Level</span>
+              }
             </h2>
             @if (isShow(c) && seasonMenuOpen() && alternateSeasonOptions(c).length) {
               <div class="detail__season-menu" role="listbox" aria-label="Available seasons">
