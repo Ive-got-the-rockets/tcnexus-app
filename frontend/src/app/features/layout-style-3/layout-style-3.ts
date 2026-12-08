@@ -5,6 +5,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, map, merge, Observable, of, scan, timeout } from 'rxjs';
 import { Course, CourseDetail, CourseLevelSlug, Lesson, Person } from '../../core/models';
+import { VisitorService } from '../../core/visitor.service';
 import { profilePlaceholderUrl } from '../../core/profile-placeholders';
 import { CoursesService } from '../../core/courses.service';
 import { CatalogScrollService } from '../../core/catalog-scroll.service';
@@ -64,6 +65,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   /** Lets the mobile shell explicitly retain the category selected in its menu. */
   readonly landingModeFilter = input<LandingMode | null>(null);
   private readonly coursesService = inject(CoursesService);
+  private readonly visitor = inject(VisitorService);
   private readonly catalogScroll = inject(CatalogScrollService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -1280,6 +1282,10 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   protected coursePreviewLessons(detail: CourseDetail): Lesson[] {
     const level = this.coursePreviewSelectedLevel(detail);
     return level ? detail.levels?.[level]?.lessons ?? detail.lessons : detail.lessons;
+  }
+
+  protected isPreviewLessonLocked(lesson: Lesson): boolean {
+    return lesson.locked && !this.visitor.isPaidMember();
   }
 
   protected toggleCoursePreviewLevelMenu(): void {
