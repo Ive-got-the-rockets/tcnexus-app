@@ -40,6 +40,7 @@ export interface ShowSeason {
 
 export interface Course {
   id: number;
+  coming_soon?: boolean;
   title: string;
   excerpt: string;
   thumbnail: string | null;
@@ -159,6 +160,7 @@ export interface Person {
 
 export interface CourseDetail {
   id: number;
+  coming_soon?: boolean;
   title: string;
   content: string;
   thumbnail: string | null;

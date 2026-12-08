@@ -41,6 +41,7 @@
       @if (course(); as c) {
         <section class="detail__hero" [style.background-image]="'url(' + backdropUrl() + ')'">
           <div class="detail__scrim"></div>
+          @if (c.coming_soon) { <div class="detail__coming-soon" aria-hidden="true">COMING SOON</div> }
           <div class="detail__hero-content" [class.detail__hero-content--revealed]="contentVisible()">
             <a href="/" class="detail__back" (click)="goBack($event)">
               <span class="detail__back-icon" #backIconEl>
@@ -208,7 +209,7 @@
                 [style.transition-delay]="lessonRowDelay(i)"
                 (click)="openLesson(lesson)"
               >
-                <span class="lesson-row__order">{{ lesson.order }}</span>
+                <span class="lesson-row__order">{{ (i + 1).toString().padStart(2, '0') }}</span>
                 <span class="lesson-row__thumb">
                   <img [src]="lessonThumbnailUrl(lesson)" alt="" />
                   @if (isLessonLocked(lesson)) {

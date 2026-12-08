@@ -36,11 +36,12 @@
     @if (magazineFeatured(); as issue) {
       <div class="style-featured__background magazine-featured__background">
         <img [src]="issue.featureSliderImage || issue.expandedImage || issue.staticImage || issue.hero" [alt]="issue.title" />
+        @if (issue.coming_soon) { <span class="featured-coming-soon-tab">COMING SOON</span> }
         <button type="button" class="style-featured__background-link" [attr.aria-label]="'Open featured magazine issue ' + issue.number" (click)="openMagazineIssue(issue)"></button>
       </div>
       <section class="style-featured magazine-featured" aria-label="Featured Magazine Issue">
         <div class="style-featured__heading">
-          @if (issue.titleImage) { <img class="style-featured__title-image" [src]="issue.titleImage" [alt]="issue.title" /> } @else { <h1 class="style-featured__title">{{ issue.title }}</h1> }
+          @if (issue.pageTitleImage || issue.titleImage) { <img class="style-featured__title-image" [src]="issue.pageTitleImage || issue.titleImage" [alt]="issue.title" /> } @else { <h1 class="style-featured__title">{{ issue.title }}</h1> }
         </div>
         <div class="style-featured__meta"><div class="style-featured__meta-primary"><span class="style-featured__meta-badge">Magazine</span><span class="style-featured__meta-dot" aria-hidden="true"></span><span class="style-featured__meta-badge">Issue {{ issue.number }}</span></div></div>
         <p class="style-featured__description">{{ issue.description }}</p>
@@ -107,6 +108,7 @@
         [attr.aria-label]="'Open featured ' + featuredLabel(course) + ': ' + course.title"
         (click)="openCourse(course, $event)"
       ></button>
+      @if (course.coming_soon) { <span class="featured-coming-soon-tab">COMING SOON</span> }
       @if (isLiveShow(course)) {
         @if (liveCountdown(course); as countdown) {
           @if (countdown.isLive) {
@@ -466,6 +468,7 @@
               >
                 <div class="style-card__art">
                   <img [src]="thumbnailUrl(show, index)" [alt]="show.title" loading="lazy" (error)="onImageError($event)" />
+                  @if (show.coming_soon) { <span class="content-coming-soon-tab">COMING SOON</span> }
                 </div>
                 <div class="style-card__details">
                   <div class="style-card__actions">
@@ -553,6 +556,7 @@
             >
               <div class="style-card__art">
                 <img [src]="thumbnailUrl(course, index)" [alt]="course.title" loading="lazy" (error)="onImageError($event)" />
+                @if (course.coming_soon) { <span class="content-coming-soon-tab">COMING SOON</span> }
               </div>
               <div class="style-card__details">
                 <div class="style-card__actions">
@@ -695,6 +699,7 @@
             >
               <div class="style-card__art">
                 <img [src]="thumbnailUrl(course, index)" [alt]="course.title" loading="lazy" (error)="onImageError($event)" />
+                @if (course.coming_soon) { <span class="content-coming-soon-tab">COMING SOON</span> }
               </div>
               <div class="style-card__details">
                 <div class="style-card__actions">
@@ -770,11 +775,12 @@
   @if (!tradingOnly() && !platformOnly() && !showsOnly() && !liveOnly()) {
   <section id="magazine" class="style-row style-row--magazine" aria-labelledby="magazine-issues-title">
     <div class="magazine-carousel">
-      <h2 id="magazine-issues-title" class="style-row__title">The Magazine Issues</h2>
+      <h2 id="magazine-issues-title" class="style-row__title">TC Magazine Issues</h2>
       <div class="magazine-carousel__viewport">
-        <div class="magazine-carousel__track" role="list" aria-label="The Magazine Issues">
+        <div class="magazine-carousel__track" role="list" aria-label="TC Magazine Issues">
           @for (issue of magazineIssues(); track issue.id) {
             <article class="magazine-card" [class]="'magazine-card magazine-card--' + issue.accent + (issue.staticImage ? ' magazine-card--with-artwork' : '')" role="listitem" [attr.tabindex]="issue.route ? 0 : null" [attr.aria-label]="'Magazine issue ' + issue.number + ': ' + issue.title" (click)="openMagazineIssue(issue)" (keydown.enter)="openMagazineIssue(issue)">
+              @if (issue.coming_soon) { <span class="content-coming-soon-tab">COMING SOON</span> }
               @if (issue.description) {
                 @if (issue.staticImage) { <img class="magazine-card__image magazine-card__image--static" [src]="issue.staticImage" [alt]="issue.title + ' magazine cover'"> }
                 @if (issue.expandedImage) { <img class="magazine-card__image magazine-card__image--expanded" [src]="issue.expandedImage" alt=""> }
@@ -971,13 +977,13 @@
           <span>{{ coursePreviewLessons(detail).length }} {{ lessonListLabel(detail).toLowerCase() }}</span>
         </div>
         <ol class="style-course-modal__lesson-list">
-          @for (lesson of coursePreviewLessons(detail); track lesson.id) {
+          @for (lesson of coursePreviewLessons(detail); track lesson.id; let index = $index) {
             <li
               class="style-course-modal__lesson"
-              [class.style-course-modal__lesson--locked]="lesson.locked"
+              [class.style-course-modal__lesson--locked]="isPreviewLessonLocked(lesson)"
               (click)="openPreviewLesson(detail, lesson, $event)"
             >
-              <span class="style-course-modal__lesson-order">{{ lesson.order }}</span>
+              <span class="style-course-modal__lesson-order">{{ (index + 1).toString().padStart(2, '0') }}</span>
               <span class="style-course-modal__lesson-thumb">
                 <img [src]="lessonThumbnailUrl(lesson)" alt="" (error)="onImageError($event)" />
               </span>
@@ -1008,7 +1014,7 @@
     <ol class="lesson-list" [class.lesson-list--revealed]="lessonsRevealed()">
       @for (lesson of detail.lessons; track lesson.id; let index = $index) {
         <li class="lesson-row" [style.transition-delay]="(index * 35) + 'ms'" (click)="openLesson(lesson)">
-          <span class="lesson-row__order">{{ lesson.order }}</span>
+          <span class="lesson-row__order">{{ (index + 1).toString().padStart(2, '0') }}</span>
           <span class="lesson-row__thumb">
             <img [src]="lessonThumbnailUrl(lesson)" alt="" />
             <span class="lesson-row__actions" aria-hidden="true">

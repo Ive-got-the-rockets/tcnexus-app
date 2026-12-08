@@ -2,6 +2,7 @@
 <main class="magazine-issue">
   <section class="magazine-issue__hero" [style.background-image]="'url(' + issue.hero + ')'">
     <div class="magazine-issue__scrim" aria-hidden="true"></div>
+    @if (issue.coming_soon) { <div class="magazine-issue__coming-soon" aria-hidden="true">COMING SOON</div> }
     <div class="magazine-issue__content">
       <a class="magazine-issue__back" routerLink="/" fragment="magazine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>Back Home</a>
       <p class="magazine-issue__eyebrow">Issue {{ issue.number }} · {{ issue.season }}</p>
@@ -27,17 +28,34 @@
     <h2 id="magazine-articles-title">Articles</h2>
     <ol class="magazine-issue__articles">
       @for (article of issue.articles; track article.id) {
-        <li><button type="button" class="magazine-issue__article" [class.magazine-issue__article--selected]="selectedArticle()?.id === article.id" [attr.aria-expanded]="selectedArticle()?.id === article.id" (click)="selectArticle(article)"><span class="magazine-issue__article-number">{{ article.number }}</span><img [src]="article.image || issue.hero" alt=""><span class="magazine-issue__article-copy"><strong>{{ article.title }}</strong>@if (article.subtitle) { <small class="magazine-issue__article-list-subtitle">{{ article.subtitle }}</small> }<small class="magazine-issue__article-list-excerpt">{{ article.excerpt }}</small></span><span class="magazine-issue__article-meta-rail"><small class="magazine-issue__article-reading-time">Approx. Reading time: {{ article.readingTime }}</small><small class="magazine-issue__article-list-author">Author: {{ article.author }}</small></span></button>
+        <li class="magazine-issue__article-list-item">
+          <button type="button" class="magazine-issue__article" [class.magazine-issue__article--selected]="selectedArticle()?.id === article.id" [attr.aria-expanded]="selectedArticle()?.id === article.id" (click)="selectArticle(article)">
+            <span class="magazine-issue__article-number">{{ article.number }}</span><img [src]="article.image || issue.hero" alt=""><span class="magazine-issue__article-copy"><strong>{{ article.title }}</strong>@if (article.subtitle) { <small class="magazine-issue__article-list-subtitle">{{ article.subtitle }}</small> }<small class="magazine-issue__article-list-excerpt">{{ article.excerpt }}</small></span><span class="magazine-issue__article-meta-rail"><small class="magazine-issue__article-reading-time">Approx. Reading time: {{ article.readingTime }}</small></span>
+          </button>
+          <button type="button" class="magazine-issue__article-author-trigger magazine-issue__article-author-trigger--list" [class.is-open]="activeAuthorPopover()?.articleId === article.id && activeAuthorPopover()?.location === 'list'" [attr.aria-expanded]="activeAuthorPopover()?.articleId === article.id && activeAuthorPopover()?.location === 'list'" (click)="toggleAuthorPopover(article.id, 'list', $event)" [attr.aria-label]="'About ' + article.author">
+            @if (article.authorImage) { <img class="magazine-issue__article-author-image" [src]="article.authorImage" alt=""> }<span>Author: {{ article.author }}</span>
+            <span class="magazine-issue__author-popover">@if (article.authorImage) { <img class="magazine-issue__author-popover-image" [src]="article.authorImage" alt=""> }<span class="magazine-issue__author-popover-copy"><strong>{{ article.authorFirstName }} @if (article.authorLastName) { {{ article.authorLastName }} }</strong><span>{{ article.authorBio }}</span></span></span>
+          </button>
         </li>
       }
     </ol>
   </section>
   @if (selectedArticle(); as article) {
     <div class="magazine-issue__article-modal" role="dialog" aria-modal="true" [attr.aria-label]="article.title" (click)="closeArticle()">
-      <article class="magazine-issue__article-sheet" (click)="$event.stopPropagation()">
+      <article class="magazine-issue__article-sheet" [class.magazine-issue__article-sheet--pdf]="article.format === 'pdf' && article.pdfUrl" (click)="$event.stopPropagation()">
         <button type="button" class="magazine-issue__article-close" (click)="closeArticle()" aria-label="Close article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button>
-        <div class="magazine-issue__article-hero-media"><img class="magazine-issue__article-modal-hero" [src]="article.image || issue.hero" [alt]="article.title"><div class="magazine-issue__article-hero-fade" aria-hidden="true"></div><div class="magazine-issue__article-hero-copy"><h1>{{ article.title }}</h1>@if (article.subtitle) { <p class="magazine-issue__article-subtitle">{{ article.subtitle }}</p> }<p class="magazine-issue__article-meta">Author: {{ article.author }}</p></div></div>
-        <div class="magazine-issue__article-sheet-content"><div class="magazine-issue__article-body" [innerHTML]="article.content"></div></div>
+        <div class="magazine-issue__article-hero-media"><img class="magazine-issue__article-modal-hero" [src]="article.image || issue.hero" [alt]="article.title"><div class="magazine-issue__article-hero-fade" aria-hidden="true"></div><div class="magazine-issue__article-hero-copy"><h1>{{ article.title }}</h1>@if (article.subtitle) { <p class="magazine-issue__article-subtitle">{{ article.subtitle }}</p> }<div class="magazine-issue__article-meta"><button type="button" class="magazine-issue__article-author-trigger" [class.is-open]="activeAuthorPopover()?.articleId === article.id && activeAuthorPopover()?.location === 'modal'" [attr.aria-expanded]="activeAuthorPopover()?.articleId === article.id && activeAuthorPopover()?.location === 'modal'" (click)="toggleAuthorPopover(article.id, 'modal', $event)" [attr.aria-label]="'About ' + article.author">@if (article.authorImage) { <img class="magazine-issue__article-author-image" [src]="article.authorImage" alt=""> }<span>Author: {{ article.author }}</span><span class="magazine-issue__author-popover">@if (article.authorImage) { <img class="magazine-issue__author-popover-image" [src]="article.authorImage" alt=""> }<span class="magazine-issue__author-popover-copy"><strong>{{ article.authorFirstName }} @if (article.authorLastName) { {{ article.authorLastName }} }</strong><span>{{ article.authorBio }}</span></span></span></button></div></div></div>
+        @if (article.format === 'pdf' && article.pdfUrl) {
+          <section class="magazine-issue__article-pdf" aria-label="PDF article">
+            @if (articlePdfLoading()) { <p class="magazine-issue__article-pdf-status">Loading Article<span class="magazine-issue__article-pdf-dots" aria-hidden="true"><i></i><i></i><i></i></span></p> }
+            @if (articlePdfFailed()) { <p class="magazine-issue__article-pdf-status">This PDF could not be displayed.</p> }
+            <div #articlePdfViewer class="magazine-issue__article-pdf-pages" [attr.aria-label]="article.title + ' PDF pages'"></div>
+          </section>
+        } @else {
+          <div class="magazine-issue__article-sheet-content">
+            <div class="magazine-issue__article-body" [innerHTML]="article.content"></div>
+          </div>
+        }
       </article>
     </div>
   }
