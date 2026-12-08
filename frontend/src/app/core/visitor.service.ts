@@ -4,10 +4,12 @@ const VISITOR_ID_KEY = 'tcnexus_visitor_id';
 const TOKEN_KEY = 'tcnexus_token';
 const EMAIL_KEY = 'tcnexus_email';
 const LOCAL_PROFILE_PREVIEW_KEY = 'tcnexus_local_profile_preview';
+export type MembershipTier = 'anonymous' | 'registered' | 'paid';
 
 @Injectable({ providedIn: 'root' })
 export class VisitorService {
   private readonly registered = signal<boolean>(!!localStorage.getItem(TOKEN_KEY));
+  private readonly membershipTier = signal<MembershipTier>('anonymous');
   private readonly learnerId = signal<string | null>(null);
   private readonly localProfilePreview = signal<boolean>(localStorage.getItem(LOCAL_PROFILE_PREVIEW_KEY) === '1');
   private readonly onStorage = (event: StorageEvent): void => {
@@ -26,6 +28,10 @@ export class VisitorService {
     this.learnerId.set(typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : null);
     window.dispatchEvent(new Event('tcnexus-identity-change'));
   }
+  /** Only trusted API responses may set this; a stored token alone never proves paid access. */
+  setMembershipTier(tier: MembershipTier): void { this.membershipTier.set(tier); }
+  /** Reads a signal internally, so list lock state updates as soon as the server confirms payment. */
+  isPaidMember(): boolean { return this.membershipTier() === 'paid'; }
   /** No display name to work with (registration is email-only) — the header icon uses this letter instead of an avatar. */
   private readonly email = signal<string | null>(localStorage.getItem(EMAIL_KEY));
 
@@ -50,7 +56,10 @@ export class VisitorService {
   enableLocalProfilePreview(): void { localStorage.setItem(LOCAL_PROFILE_PREVIEW_KEY, '1'); this.localProfilePreview.set(true); }
 
   setToken(token: string): void {
-    if (this.getToken() !== token) this.setLearnerId(null);
+    if (this.getToken() !== token) {
+      this.setLearnerId(null);
+      this.setMembershipTier('anonymous');
+    }
     localStorage.setItem(TOKEN_KEY, token);
     this.registered.set(true);
   }
@@ -63,6 +72,7 @@ export class VisitorService {
   /** Drops the account token but keeps the anonymous visitor id (free-view tracking). */
   logout(): void {
     this.setLearnerId(null);
+    this.setMembershipTier('anonymous');
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(EMAIL_KEY);
     this.registered.set(false);
