@@ -47,6 +47,10 @@ interface LandingFeedState {
 
 type LandingFeedUpdate = Partial<LandingFeedState>;
 
+function sortComingSoonLast(items: readonly Course[]): Course[] {
+  return [...items].sort((a, b) => Number(Boolean(a.coming_soon)) - Number(Boolean(b.coming_soon)));
+}
+
 @Component({
   selector: 'app-layout-style-3',
   imports: [RowScrollDirective, CourseOverview],
@@ -232,10 +236,10 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
     if (index >= 0 && index < this.magazineFeaturedItems().length) this.magazineFeaturedIndex.set(index);
   }
 
-  protected readonly tradingCourseItems = computed(() => this.courses().filter(course =>
-    !this.isPlatformCourse(course) && !course.course_types.includes('Shows')));
-  protected readonly platformCourseItems = computed(() => this.courses().filter(course =>
-    this.isPlatformCourse(course)));
+  protected readonly tradingCourseItems = computed(() => sortComingSoonLast(this.courses().filter(course =>
+    !this.isPlatformCourse(course) && !course.course_types.includes('Shows'))));
+  protected readonly platformCourseItems = computed(() => sortComingSoonLast(this.courses().filter(course =>
+    this.isPlatformCourse(course))));
   protected readonly featured = signal<Course | null>(null);
   protected readonly magazineFeaturedIndex = signal(0);
   protected readonly magazineFeaturedItems = computed(() => this.magazineIssues());
@@ -324,7 +328,7 @@ export class LayoutStyle3Page implements AfterViewInit, OnChanges, OnDestroy {
   protected readonly carouselShows = computed(() => {
     return this.tradingOnly() || this.platformOnly()
       ? []
-      : this.shows();
+      : sortComingSoonLast(this.shows());
   });
   protected readonly carouselPlatformCourses = computed(() => {
     return this.platformCourseItems();

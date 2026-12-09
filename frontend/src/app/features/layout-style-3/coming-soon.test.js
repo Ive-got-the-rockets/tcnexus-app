@@ -35,3 +35,12 @@ test('Coming Soon content renders as a large bottom-right featured tab', () => {
   assert.match(styles, /\.featured-coming-soon-tab\s*\{[\s\S]{0,400}padding:\s*10px\s+20px/);
   assert.match(styles, /\.featured-coming-soon-tab\s*\{[\s\S]{0,400}border-radius:\s*12px\s+0\s+0\s+0/);
 });
+
+test('carousel rows place Coming Soon shows and courses after available content', () => {
+  const component = read('frontend', 'src', 'app', 'features', 'layout-style-3', 'layout-style-3.ts');
+
+  assert.match(component, /function sortComingSoonLast\(items: readonly Course\[\]\): Course\[\]/);
+  assert.match(component, /tradingCourseItems = computed\(\(\) => sortComingSoonLast\(/);
+  assert.match(component, /platformCourseItems = computed\(\(\) => sortComingSoonLast\(/);
+  assert.match(component, /carouselShows = computed\(\(\) =>[\s\S]{0,180}sortComingSoonLast\(this\.shows\(\)\)/);
+});
