@@ -59,7 +59,12 @@ export class RegisterModal {
   protected readonly status = signal<SubmitStatus>('idle');
   protected readonly membershipRevealed = signal(false);
   protected readonly oneMoreThing = signal(false);
+  protected readonly passwordRecovery = signal(false);
+  protected readonly recoveryFlow = signal<string | null>(sessionStorage.getItem('tcnexus-password-recovery-flow'));
+  protected readonly recoveryEmail = signal(sessionStorage.getItem('tcnexus-password-recovery-email') ?? '');
+  protected readonly recoveryVerified = signal(false);
   private membershipTimers: ReturnType<typeof setTimeout>[] = [];
+  private recoveryPollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly annualBilling = signal(false);
   protected readonly billingPeriodMonths = signal<MembershipPeriodMonths>(1);
@@ -70,8 +75,9 @@ export class RegisterModal {
   private readonly passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.clearMembershipTimers());
+    inject(DestroyRef).onDestroy(() => { this.clearMembershipTimers(); this.stopRecoveryPolling(); });
     this.accessService.registrationSettings$.subscribe((settings) => this.settings.set(settings));
+    if (this.recoveryFlow()) this.startRecoveryPolling();
   }
 
   protected close(): void {
@@ -82,6 +88,7 @@ export class RegisterModal {
       this.successCloseTimer = null;
     }
     this.authModal.close();
+    this.passwordRecovery.set(false);
     this.membershipRevealed.set(false);
     this.annualBilling.set(false);
     this.billingPeriodMonths.set(1);
@@ -100,6 +107,13 @@ export class RegisterModal {
     this.status.set('idle');
     this.errorMessage.set(null);
     this.authModal.open('register');
+  }
+
+  protected openPasswordRecovery(): void {
+    this.clearRecoveryFlow();
+    this.passwordRecovery.set(true);
+    this.status.set('idle');
+    this.errorMessage.set(null);
   }
 
   protected setBilling(annual: boolean): void {
@@ -206,6 +220,14 @@ export class RegisterModal {
 
   protected submitLogin(event: Event): void {
     event.preventDefault();
+    if (this.passwordRecovery()) {
+      this.submitPasswordReset();
+      return;
+    }
+    if (this.recoveryFlow()) {
+      this.completePasswordlessLogin();
+      return;
+    }
     const email = this.emailInput()?.nativeElement.value.trim();
     const password = this.passwordInput()?.nativeElement.value ?? '';
     if (!email || !password) return;
@@ -222,6 +244,76 @@ export class RegisterModal {
         this.status.set('error');
         this.errorMessage.set(err.status === 401 ? 'Email or password is incorrect.' : 'Something went wrong — try again.');
       }
+    });
+  }
+
+  protected submitPasswordReset(): void {
+    const email = this.emailInput()?.nativeElement.value.trim();
+    if (!email || this.status() === 'submitting' || this.status() === 'success') return;
+    this.status.set('submitting');
+    this.errorMessage.set(null);
+    this.accessService.requestPasswordReset(email).subscribe({
+      next: (result) => {
+        this.recoveryFlow.set(result.recovery_id);
+        this.recoveryEmail.set(email);
+        this.recoveryVerified.set(false);
+        sessionStorage.setItem('tcnexus-password-recovery-flow', result.recovery_id);
+        sessionStorage.setItem('tcnexus-password-recovery-email', email);
+        this.passwordRecovery.set(false);
+        this.status.set('idle');
+        this.startRecoveryPolling();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.status.set('error');
+        this.errorMessage.set(err.status === 404 ? 'Email does not exist. try again.' : 'Something went wrong — try again.');
+      }
+    });
+  }
+
+  protected resendPasswordReset(): void {
+    this.passwordRecovery.set(true);
+    this.clearRecoveryFlow();
+    this.status.set('idle');
+  }
+
+  private startRecoveryPolling(): void {
+    this.stopRecoveryPolling();
+    const check = () => {
+      const flow = this.recoveryFlow();
+      if (!flow || this.recoveryVerified()) return;
+      this.accessService.passwordResetStatus(flow).subscribe({
+        next: ({ status }) => {
+          if (status === 'verified') { this.recoveryVerified.set(true); this.stopRecoveryPolling(); }
+          if (status === 'expired') { this.clearRecoveryFlow(); this.errorMessage.set('That recovery link expired. Please request a new one.'); }
+        },
+        error: () => {},
+      });
+    };
+    check();
+    this.recoveryPollTimer = setInterval(check, 2000);
+  }
+
+  private stopRecoveryPolling(): void {
+    if (this.recoveryPollTimer) clearInterval(this.recoveryPollTimer);
+    this.recoveryPollTimer = null;
+  }
+
+  private clearRecoveryFlow(): void {
+    this.stopRecoveryPolling();
+    this.recoveryFlow.set(null);
+    this.recoveryEmail.set('');
+    this.recoveryVerified.set(false);
+    sessionStorage.removeItem('tcnexus-password-recovery-flow');
+    sessionStorage.removeItem('tcnexus-password-recovery-email');
+  }
+
+  private completePasswordlessLogin(): void {
+    const flow = this.recoveryFlow();
+    if (!flow || !this.recoveryVerified() || this.status() === 'submitting') return;
+    this.status.set('submitting');
+    this.accessService.passwordlessResetLogin(flow).subscribe({
+      next: () => { this.clearRecoveryFlow(); this.status.set('success'); this.scheduleSuccessClose(); },
+      error: () => { this.status.set('error'); this.errorMessage.set('That recovery session is no longer available. Please request a new link.'); },
     });
   }
 

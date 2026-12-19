@@ -48,7 +48,10 @@ export class AccessService {
         // local registration state is removed automatically.
         if (this.visitor.isRegistered() && (access.viewer_tier === 'anonymous' || access.reason === 'requires_registration')) {
           this.visitor.logout();
-        } else if ('user_id' in access) this.visitor.setLearnerId(access.user_id);
+        } else {
+          if (access.viewer_tier) this.visitor.setMembershipTier(access.viewer_tier);
+          if ('user_id' in access) this.visitor.setLearnerId(access.user_id);
+        }
       }),
       catchError((error) => {
         if (this.visitor.getToken() === token && (error.status === 401 || error.status === 403)) {
@@ -67,7 +70,10 @@ export class AccessService {
         if (!session || !['anonymous', 'registered', 'paid'].includes(session.viewer_tier)) throw new Error('Invalid Nexus session response');
         if (this.visitor.isRegistered() && session.viewer_tier === 'anonymous') {
           this.visitor.logout();
-        } else this.visitor.setLearnerId(session.user_id);
+        } else {
+          this.visitor.setMembershipTier(session.viewer_tier);
+          this.visitor.setLearnerId(session.user_id);
+        }
       }),
       catchError((error) => {
         // A security layer may return an HTML verification page with HTTP
@@ -86,6 +92,7 @@ export class AccessService {
       tap((result) => {
         if (result.success) {
           this.visitor.setToken(result.token);
+          this.visitor.setMembershipTier('registered');
           this.visitor.setEmail(email);
           this.visitor.setLearnerId(result.user_id);
         }
@@ -98,9 +105,29 @@ export class AccessService {
       tap((result) => {
         if (result.success) {
           this.visitor.setToken(result.token);
+          this.visitor.setMembershipTier('registered');
           this.visitor.setEmail(email);
           this.visitor.setLearnerId(result.user_id);
         }
+      })
+    );
+  }
+
+  requestPasswordReset(email: string): Observable<{ success: true; recovery_id: string }> {
+    return this.http.post<{ success: true; recovery_id: string }>(`${this.baseUrl}/password-reset`, { email });
+  }
+
+  passwordResetStatus(recoveryId: string): Observable<{ status: 'awaiting' | 'verified' | 'expired' }> {
+    return this.http.post<{ status: 'awaiting' | 'verified' | 'expired' }>(`${this.baseUrl}/password-reset-status`, { recovery_id: recoveryId });
+  }
+
+  passwordlessResetLogin(recoveryId: string): Observable<RegisterResult> {
+    return this.http.post<RegisterResult>(`${this.baseUrl}/password-reset-login`, { recovery_id: recoveryId }).pipe(
+      tap((result) => {
+        if (!result.success) return;
+        this.visitor.setToken(result.token);
+        this.visitor.setMembershipTier('registered');
+        this.visitor.setLearnerId(result.user_id);
       })
     );
   }
