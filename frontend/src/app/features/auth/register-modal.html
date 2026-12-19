@@ -94,7 +94,10 @@
           @if (passwordRecovery()) { <p class="auth-modal__recovery-copy">Enter your account email.</p> }
           @if (recoveryFlow()) {
             <p class="auth-modal__recovery-message">An email with a reset link was sent to {{ recoveryEmail() }}. Please click the link in that email to continue. And come back here.</p>
-            <p class="auth-modal__recovery-status" [class.auth-modal__recovery-status--verified]="recoveryVerified()"><span aria-hidden="true">{{ recoveryVerified() ? '✓' : '⚠' }}</span>{{ recoveryVerified() ? 'Link Received' : 'Awaiting link confirmation' }}</p>
+            <p class="auth-modal__recovery-status" [class.auth-modal__recovery-status--verified]="recoveryVerified()">
+              @if (recoveryVerified()) { <span aria-hidden="true">✓</span> } @else { <span class="auth-modal__spinner" aria-hidden="true"></span> }
+              {{ recoveryVerified() ? 'Link Received' : 'Awaiting link confirmation' }}
+            </p>
           }
           <input
             #emailInput

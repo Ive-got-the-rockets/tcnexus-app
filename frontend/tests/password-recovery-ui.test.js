@@ -19,8 +19,10 @@ assert.match(component, /requestPasswordReset\(email\)/, 'recovery submits the a
 assert.match(component, /recoveryFlow/, 'the modal keeps the recovery flow while the email link is being confirmed');
 assert.match(component, /passwordResetStatus/, 'the modal polls for confirmation of the email link');
 assert.match(component, /passwordlessResetLogin/, 'the modal completes sign-in without asking for the temporary password');
+assert.match(component, /scheduleSuccessClose\(6000\)/, 'the post-recovery security notice remains visible for six seconds');
 assert.match(template, /And come back here\./, 'the waiting state tells the member to return to this tab');
 assert.match(template, /Awaiting link confirmation/, 'the waiting state is shown before the email link is opened');
+assert.match(template, /auth-modal__spinner/, 'the waiting state shows active confirmation progress');
 assert.match(template, /Link Received/, 'the Login action is enabled after confirmation');
 assert.match(component, /Email does not exist\. try again\./, 'recovery shows the requested missing-email message');
 assert.match(template, /\(click\)="passwordRecovery\(\) \? submitPasswordReset\(\) : null"/,
