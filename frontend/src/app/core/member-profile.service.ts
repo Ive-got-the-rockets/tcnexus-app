@@ -21,6 +21,7 @@ export class MemberProfileService {
 
   constructor(private readonly visitor: VisitorService) {
     this.preference = signal<MemberProfilePreference>(this.readPreference());
+    window.addEventListener('tcnexus-identity-change', () => this.preference.set(this.readPreference()));
   }
 
   chooseAvatar(url: string): void {
@@ -34,7 +35,8 @@ export class MemberProfileService {
   }
 
   private memberKey(): string {
-    return this.visitor.getLearnerId() ?? this.visitor.getVisitorId();
+    const email = this.visitor.getEmail();
+    return email ? `email_${email.trim().toLowerCase()}` : this.visitor.getLearnerId() ?? this.visitor.getVisitorId();
   }
 
   private storageKey(): string {
