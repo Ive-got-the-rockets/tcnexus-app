@@ -132,7 +132,15 @@ export class AccessService {
     );
   }
 
-  changeProfilePassword(password: string): Observable<{ success: true }> {
-    return this.http.post<{ success: true }>(`${this.baseUrl}/profile/change-password`, { password });
+  changeProfilePassword(password: string): Observable<{ success: true; email_sent: boolean }> {
+    return this.http.post<{ success: true; email_sent: boolean }>(`${this.baseUrl}/profile/change-password`, { password });
+  }
+
+  profileAvatar(): Observable<{ avatar: string | null }> {
+    return this.http.get<{ avatar: string | null }>(`${this.baseUrl}/profile/avatar`);
+  }
+
+  saveProfileAvatar(avatar: string): Observable<{ success: true }> {
+    return this.http.post<{ success: true }>(`${this.baseUrl}/profile/avatar`, { avatar });
   }
 }
