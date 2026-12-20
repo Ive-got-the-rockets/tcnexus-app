@@ -91,43 +91,51 @@
       } @else if (authModal.mode() === 'login') {
         <h2 class="auth-modal__title">{{ passwordRecovery() ? 'Reset Password' : 'Log In' }}</h2>
         <form (submit)="submitLogin($event)">
-          @if (passwordRecovery()) { <p class="auth-modal__recovery-copy">Enter your account email.</p> }
           @if (recoveryFlow()) {
-            <p class="auth-modal__recovery-message">An email with a reset link was sent to {{ recoveryEmail() }}. Please click the link in that email to continue. And come back here.</p>
-            <p class="auth-modal__recovery-status" [class.auth-modal__recovery-status--verified]="recoveryVerified()">
-              @if (recoveryVerified()) { <span aria-hidden="true">✓</span> } @else { <span class="auth-modal__spinner" aria-hidden="true"></span> }
-              {{ recoveryVerified() ? 'Link Received' : 'Awaiting link confirmation' }}
-            </p>
-          }
-          <input
-            #emailInput
-            type="email"
-            required
-            placeholder="you@example.com"
-            class="auth-modal__input"
-            [value]="recoveryFlow() ? recoveryEmail() : ''"
-            [disabled]="status() === 'submitting' || !!recoveryFlow()"
-          />
-          @if (passwordRecovery() && status() === 'error') {
-            <p class="auth-modal__error" role="alert">{{ errorMessage() }}</p>
-          }
-          <div class="auth-modal__password-row" [attr.inert]="passwordRecovery() || (recoveryFlow() && !recoveryVerified()) ? '' : null" [attr.aria-hidden]="passwordRecovery() || (recoveryFlow() && !recoveryVerified())">
+            <div class="auth-modal__recovery-state">
+              <p class="auth-modal__recovery-message">An email with a reset link was sent to {{ recoveryEmail() }}. Please click the link in that email to continue. And come back here.</p>
+              <p class="auth-modal__recovery-status" [class.auth-modal__recovery-status--verified]="recoveryVerified()">
+                @if (recoveryVerified()) { <span aria-hidden="true">✓</span> } @else { <span class="auth-modal__spinner" aria-hidden="true"></span> }
+                {{ recoveryVerified() ? 'Link Received' : 'Awaiting link confirmation' }}
+              </p>
+            </div>
+            @if (recoveryVerified()) {
+              <button type="submit" class="auth-modal__submit auth-modal__login-submit" [disabled]="status() === 'submitting'">
+                @if (status() === 'submitting') { <span class="auth-modal__spinner" aria-hidden="true"></span>Logging in… } @else { Log In }
+              </button>
+            }
+            <button type="button" class="auth-modal__forgot-password" (click)="resendPasswordReset()">Resend email</button>
+          } @else {
+            @if (passwordRecovery()) { <p class="auth-modal__recovery-copy">Enter your account email.</p> }
             <input
-              #passwordInput
-              type="password"
-              [required]="!passwordRecovery() && !recoveryFlow()"
-              placeholder="Password"
-              class="auth-modal__input auth-modal__password-input"
-              [disabled]="status() === 'submitting' || !!recoveryFlow()"
+              #emailInput
+              type="email"
+              required
+              placeholder="you@example.com"
+              class="auth-modal__input"
+              [disabled]="status() === 'submitting'"
             />
-          </div>
-          @if (!passwordRecovery() && status() === 'error') {
-            <p class="auth-modal__error">{{ errorMessage() }}</p>
+            @if (passwordRecovery() && status() === 'error') {
+              <p class="auth-modal__error" role="alert">{{ errorMessage() }}</p>
+            }
+            <div class="auth-modal__password-row" [attr.inert]="passwordRecovery() ? '' : null" [attr.aria-hidden]="passwordRecovery()">
+              <input
+                #passwordInput
+                type="password"
+                [required]="!passwordRecovery()"
+                placeholder="Password"
+                class="auth-modal__input auth-modal__password-input"
+                [disabled]="status() === 'submitting'"
+              />
+            </div>
+            @if (!passwordRecovery() && status() === 'error') {
+              <p class="auth-modal__error">{{ errorMessage() }}</p>
+            }
+            <button [type]="passwordRecovery() ? 'button' : 'submit'" class="auth-modal__submit auth-modal__login-submit" [disabled]="status() === 'submitting' || status() === 'success'" (click)="passwordRecovery() ? submitPasswordReset() : null">
+              @if (status() === 'submitting') { <span class="auth-modal__spinner" aria-hidden="true"></span>{{ passwordRecovery() ? 'Sending…' : 'Logging in…' }} } @else { {{ passwordRecovery() ? 'Send reset link' : 'Log In' }} }
+            </button>
+            @if (!passwordRecovery()) { <button type="button" class="auth-modal__forgot-password" (click)="openPasswordRecovery()">Forgot your password?</button> }
           }
-          <button [type]="passwordRecovery() ? 'button' : 'submit'" class="auth-modal__submit auth-modal__login-submit" [disabled]="status() === 'submitting' || status() === 'success' || (!!recoveryFlow() && !recoveryVerified())" (click)="passwordRecovery() ? submitPasswordReset() : null">
-            @if (status() === 'submitting') { <span class="auth-modal__spinner" aria-hidden="true"></span>{{ passwordRecovery() ? 'Sending…' : 'Logging in…' }} } @else { {{ passwordRecovery() ? 'Send reset link' : 'Log In' }} }
-          </button>
-          @if (recoveryFlow()) { <button type="button" class="auth-modal__forgot-password" (click)="resendPasswordReset()">Resend email</button> } @else if (!passwordRecovery()) { <button type="button" class="auth-modal__forgot-password" (click)="openPasswordRecovery()">Forgot your password?</button> }
         </form>
       } @else {
         @let copy = settings().registration;

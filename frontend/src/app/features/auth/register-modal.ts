@@ -238,7 +238,10 @@ export class RegisterModal {
     this.accessService.login(email, password).subscribe({
       next: () => {
         this.status.set('success');
-        this.scheduleSuccessClose();
+        // The shared success state displays the password-security reminder.
+        // Keep it visible long enough to read for every successful login,
+        // not only the passwordless recovery route.
+        this.scheduleSuccessClose(6000);
       },
       error: (err: HttpErrorResponse) => {
         this.status.set('error');
@@ -312,13 +315,13 @@ export class RegisterModal {
     if (!flow || !this.recoveryVerified() || this.status() === 'submitting') return;
     this.status.set('submitting');
     this.accessService.passwordlessResetLogin(flow).subscribe({
-      next: () => { this.clearRecoveryFlow(); this.status.set('success'); this.scheduleSuccessClose(); },
+      next: () => { this.clearRecoveryFlow(); this.status.set('success'); this.scheduleSuccessClose(6000); },
       error: () => { this.status.set('error'); this.errorMessage.set('That recovery session is no longer available. Please request a new link.'); },
     });
   }
 
-  private scheduleSuccessClose(): void {
+  private scheduleSuccessClose(delay = 1200): void {
     if (this.successCloseTimer) clearTimeout(this.successCloseTimer);
-    this.successCloseTimer = setTimeout(() => this.close(), 1200);
+    this.successCloseTimer = setTimeout(() => this.close(), delay);
   }
 }

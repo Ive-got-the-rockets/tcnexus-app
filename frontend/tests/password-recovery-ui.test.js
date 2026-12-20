@@ -20,10 +20,16 @@ assert.match(component, /recoveryFlow/, 'the modal keeps the recovery flow while
 assert.match(component, /passwordResetStatus/, 'the modal polls for confirmation of the email link');
 assert.match(component, /passwordlessResetLogin/, 'the modal completes sign-in without asking for the temporary password');
 assert.match(component, /scheduleSuccessClose\(6000\)/, 'the post-recovery security notice remains visible for six seconds');
+assert.match(component, /accessService\.login\(email, password\)\.subscribe\(\{[\s\S]*?scheduleSuccessClose\(6000\)/,
+  'a regular login keeps the same security notice visible for six seconds');
 assert.match(template, /And come back here\./, 'the waiting state tells the member to return to this tab');
 assert.match(template, /Awaiting link confirmation/, 'the waiting state is shown before the email link is opened');
 assert.match(template, /auth-modal__spinner/, 'the waiting state shows active confirmation progress');
 assert.match(template, /Link Received/, 'the Login action is enabled after confirmation');
+const recoveryBranch = template.slice(template.indexOf('@if (recoveryFlow())'), template.indexOf('@else {', template.indexOf('@if (recoveryFlow())')));
+assert.match(recoveryBranch, /auth-modal__recovery-state/, 'recovery has a dedicated confirmation state');
+assert.doesNotMatch(recoveryBranch, /auth-modal__input|auth-modal__password-row/, 'waiting and verified recovery states do not show credential fields');
+assert.match(styles, /auth-modal__recovery-status\s*\{[^}]*justify-content:\s*center/, 'recovery status is centered in the modal');
 assert.match(component, /Email does not exist\. try again\./, 'recovery shows the requested missing-email message');
 assert.match(template, /\(click\)="passwordRecovery\(\) \? submitPasswordReset\(\) : null"/,
   'the reset button directly submits its recovery request rather than relying on form submission');
