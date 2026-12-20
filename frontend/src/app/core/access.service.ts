@@ -131,4 +131,8 @@ export class AccessService {
       })
     );
   }
+
+  changeProfilePassword(password: string): Observable<{ success: true }> {
+    return this.http.post<{ success: true }>(`${this.baseUrl}/profile/change-password`, { password });
+  }
 }
